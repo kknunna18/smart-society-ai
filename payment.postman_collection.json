@@ -1,0 +1,104 @@
+{
+  "info": {
+    "name": "Smart Society AI - Payments",
+    "description": "Set residentId to an existing resident before creating or listing payments. Creating a payment saves its ID to paymentId for the mark-as-paid request.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "residentId",
+      "value": "1"
+    },
+    {
+      "key": "paymentId",
+      "value": "1"
+    }
+  ],
+  "item": [
+    {
+      "name": "Create payment",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.response.code === 200) {",
+              "    const payment = pm.response.json();",
+              "    if (payment.id != null) {",
+              "        pm.collectionVariables.set('paymentId', String(payment.id));",
+              "    }",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"residentId\": {{residentId}},\n  \"amount\": 1500.00,\n  \"description\": \"Monthly maintenance\",\n  \"dueDate\": \"2027-01-31\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/payments",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "payments"]
+        }
+      }
+    },
+    {
+      "name": "Get payments for resident",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/payments/resident/{{residentId}}?page=0&size=10&sort=dueDate,asc",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "payments", "resident", "{{residentId}}"],
+          "query": [
+            {
+              "key": "page",
+              "value": "0"
+            },
+            {
+              "key": "size",
+              "value": "10"
+            },
+            {
+              "key": "sort",
+              "value": "dueDate,asc"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Mark payment as paid",
+      "request": {
+        "method": "PATCH",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/payments/{{paymentId}}/pay",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "payments", "{{paymentId}}", "pay"]
+        },
+        "description": "Only pending or overdue payments can be marked as paid."
+      }
+    }
+  ]
+}
