@@ -49,6 +49,39 @@ public class PaymentService {
                 .orElseThrow(() ->
                         new IllegalArgumentException("Apartment not found"));
 
+        // Validate billing period
+        if (request.billingPeriod() == null ||
+                !request.billingPeriod().matches("\\d{4}-(0[1-9]|1[0-2])")) {
+            throw new IllegalArgumentException(
+                    "Invalid billing period. Expected YYYY-MM");
+        }
+
+        // Validate amount
+        if (request.amount() == null ||
+                request.amount().compareTo(BigDecimal.ZERO) <= 0) {
+            throw new IllegalArgumentException(
+                    "Payment amount must be greater than zero");
+        }
+
+
+        // Duplicate payment check
+        boolean alreadyExists =
+                paymentRepository
+                        .existsByApartment_IdAndBillingPeriodAndStatusNot(
+                                apartment.getId(),
+                                request.billingPeriod(),
+                                PaymentStatus.CANCELLED
+                        );
+
+        if (alreadyExists) {
+            throw new IllegalStateException(
+                    "Maintenance payment already exists for apartment "
+                            + apartment.getApartmentNumber()
+                            + " for billing period "
+                            + request.billingPeriod()
+            );
+        }
+
         // Verify society is active
         if (!Boolean.TRUE.equals(apartment.getSociety().getActive())) {
             throw new IllegalArgumentException(
@@ -86,6 +119,7 @@ public class PaymentService {
         payment.setDescription(request.description());
         payment.setDueDate(request.dueDate());
         payment.setStatus(PaymentStatus.PENDING);
+        payment.setBillingPeriod(request.billingPeriod());
 
         Payment saved = paymentRepository.save(payment);
 

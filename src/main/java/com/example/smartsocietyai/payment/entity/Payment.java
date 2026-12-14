@@ -45,6 +45,9 @@ public class Payment {
     @Column(nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
+    @Column(name = "billing_period", length = 7, nullable = false)
+    private String billingPeriod;
+
     @PrePersist
     public void prePersist() {
         this.createdAt = LocalDateTime.now();

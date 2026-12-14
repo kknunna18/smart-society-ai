@@ -27,4 +27,7 @@ public final class ConversationContext {
     public static void clear() {
         CURRENT_CONVERSATION.remove();
     }
+    public static String getOrNull() {
+        return CURRENT_CONVERSATION.get();
+    }
 }

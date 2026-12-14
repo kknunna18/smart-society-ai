@@ -5,10 +5,12 @@ import com.example.smartsocietyai.apartment.service.ApartmentService;
 import com.example.smartsocietyai.common.security.CurrentUserService;
 import com.example.smartsocietyai.payment.entity.PendingPaymentAction;
 
+import com.example.smartsocietyai.payment.repository.PaymentRepository;
 import com.example.smartsocietyai.payment.repository.PendingPaymentActionRepository;
 import com.example.smartsocietyai.payment.request.PaymentRequest;
 import com.example.smartsocietyai.payment.response.PaymentResponse;
 
+import com.example.smartsocietyai.payment.util.PaymentStatus;
 import com.example.smartsocietyai.payment.util.PendingPaymentStatus;
 import lombok.RequiredArgsConstructor;
 
@@ -29,6 +31,7 @@ public class PendingPaymentService {
     private final ApartmentService apartmentService;
     private final PaymentService paymentService;
     private final CurrentUserService currentUserService;
+    private final PaymentRepository paymentRepository;
 
     @Transactional
     public PendingPaymentAction preparePayment(
@@ -37,7 +40,8 @@ public class PendingPaymentService {
             Long societyId,
             BigDecimal amount,
             String description,
-            LocalDate dueDate) {
+            LocalDate dueDate,
+            String billingPeriod) {
 
         Long userId = currentUserService.getCurrentUserId();
 
@@ -66,6 +70,36 @@ public class PendingPaymentService {
                 societyId
         );
 
+        // Check existing actual payment
+        if (paymentRepository
+                .existsByApartment_IdAndBillingPeriodAndStatusNot(
+                        apartment.getId(),
+                        billingPeriod,
+                        PaymentStatus.CANCELLED)) {
+
+            throw new IllegalStateException(
+                    "A payment already exists for apartment "
+                            + apartmentNumber
+                            + " for billing period "
+                            + billingPeriod
+            );
+        }
+
+        // Check existing pending action
+        if (pendingRepository
+                .existsByApartment_IdAndBillingPeriodAndStatus(
+                        apartment.getId(),
+                        billingPeriod,
+                        PendingPaymentStatus.AWAITING_CONFIRMATION)) {
+
+            throw new IllegalStateException(
+                    "A payment confirmation is already pending for apartment "
+                            + apartmentNumber
+                            + " for billing period "
+                            + billingPeriod
+            );
+        }
+
         PendingPaymentAction action = new PendingPaymentAction();
         action.setUserId(userId);
         action.setConversationId(conversationId);
@@ -75,6 +109,7 @@ public class PendingPaymentService {
         action.setDueDate(dueDate);
         action.setStatus(PendingPaymentStatus.AWAITING_CONFIRMATION);
         action.setExpiresAt(LocalDateTime.now().plusMinutes(15));
+        action.setBillingPeriod(billingPeriod);
 
         return pendingRepository.save(action);
     }
@@ -111,7 +146,8 @@ public class PendingPaymentService {
                 action.getApartment().getId(),
                 action.getAmount(),
                 action.getDescription(),
-                action.getDueDate()
+                action.getDueDate(),
+                action.getBillingPeriod()
         );
 
         PaymentResponse response = paymentService.createPayment(request);

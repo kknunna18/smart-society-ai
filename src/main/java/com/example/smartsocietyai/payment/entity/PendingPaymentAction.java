@@ -61,6 +61,9 @@ public class PendingPaymentAction {
     @Version
     private Long version;
 
+    @Column(name = "billing_period", nullable = false, length = 7)
+    private String billingPeriod;
+
     @PrePersist
     public void prePersist() {
         if (createdAt == null) {

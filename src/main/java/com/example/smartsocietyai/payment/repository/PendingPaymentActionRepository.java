@@ -3,6 +3,7 @@ package com.example.smartsocietyai.payment.repository;
 
 
 import com.example.smartsocietyai.payment.entity.PendingPaymentAction;
+import com.example.smartsocietyai.payment.util.PendingPaymentStatus;
 import jakarta.persistence.LockModeType;
 
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -30,5 +31,11 @@ public interface PendingPaymentActionRepository
             @Param("actionId") UUID actionId,
             @Param("userId") Long userId,
             @Param("conversationId") String conversationId
+    );
+
+    boolean existsByApartment_IdAndBillingPeriodAndStatus(
+            Long apartmentId,
+            String billingPeriod,
+            PendingPaymentStatus status
     );
 }

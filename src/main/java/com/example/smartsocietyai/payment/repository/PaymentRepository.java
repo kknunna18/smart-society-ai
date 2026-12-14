@@ -25,4 +25,10 @@ public interface PaymentRepository
     List<Payment> findByApartment_Society_IdAndStatus(
             Long societyId,
             PaymentStatus status);
+
+    boolean existsByApartment_IdAndBillingPeriodAndStatusNot(
+            Long apartmentId,
+            String billingPeriod,
+            PaymentStatus status
+    );
 }
