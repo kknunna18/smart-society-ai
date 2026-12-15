@@ -1,11 +1,12 @@
 package com.example.smartsocietyai.auth.entity;
 
+import com.example.smartsocietyai.resident.entity.Resident;
 import jakarta.persistence.*;
-import lombok.AllArgsConstructor;
-import lombok.Data;
-import lombok.NoArgsConstructor;
+import lombok.*;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 
 @Entity
 @Table(name = "app_users")
@@ -32,5 +33,10 @@ public class UserAccount {
 
     @Column(name = "created_at")
     private LocalDateTime createdAt;
+
+    @OneToMany(mappedBy = "user", fetch = FetchType.LAZY)
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
+    private List<Resident> residents = new ArrayList<>();
 
 }

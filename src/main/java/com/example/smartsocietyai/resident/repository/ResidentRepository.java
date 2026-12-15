@@ -12,7 +12,7 @@ import java.util.Optional;
 public interface ResidentRepository extends JpaRepository<Resident, Long>, JpaSpecificationExecutor<Resident> {
     List<Resident> findByApartment_Id(Long apartmentId);
 
-    long countByApartment_Society_Id(Long societyId);
+    long countByApartment_Society_IdAndActiveTrue(Long societyId);
 
     Optional<Resident>
     findByApartment_Society_IdAndApartment_ApartmentNumber(
@@ -55,4 +55,9 @@ public interface ResidentRepository extends JpaRepository<Resident, Long>, JpaSp
     List<Resident> findByApartmentAndSociety(
             String apartmentNumber,
             Long societyId);
+
+    Optional<Resident> findByUser_IdAndApartment_IdAndActiveTrue(
+            Long userId,
+            Long apartmentId
+    );
 }

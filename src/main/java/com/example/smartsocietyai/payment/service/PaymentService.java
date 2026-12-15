@@ -9,14 +9,11 @@ import com.example.smartsocietyai.payment.repository.PaymentRepository;
 import com.example.smartsocietyai.payment.request.PaymentRequest;
 import com.example.smartsocietyai.payment.response.PaymentResponse;
 import com.example.smartsocietyai.payment.util.PaymentStatus;
-import com.example.smartsocietyai.resident.entity.Resident;
 import com.example.smartsocietyai.resident.repository.ResidentRepository;
-import com.example.smartsocietyai.society.entity.Society;
 import com.example.smartsocietyai.society.service.SocietyAuthorizationService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -37,8 +34,6 @@ public class PaymentService {
     private final SocietyAuthorizationService societyAuthorizationService;
 
 
-
-
     @Transactional
     public PaymentResponse createPayment(PaymentRequest request) {
 
@@ -49,19 +44,13 @@ public class PaymentService {
                 .orElseThrow(() ->
                         new IllegalArgumentException("Apartment not found"));
 
-        // Validate billing period
-        if (request.billingPeriod() == null ||
-                !request.billingPeriod().matches("\\d{4}-(0[1-9]|1[0-2])")) {
-            throw new IllegalArgumentException(
-                    "Invalid billing period. Expected YYYY-MM");
-        }
+        Long societyId = apartment.getSociety().getId();
 
-        // Validate amount
-        if (request.amount() == null ||
-                request.amount().compareTo(BigDecimal.ZERO) <= 0) {
-            throw new IllegalArgumentException(
-                    "Payment amount must be greater than zero");
-        }
+        // Validate access before checking payment details
+        societyAuthorizationService.validatePaymentCreationAccess(
+                userId,
+                societyId
+        );
 
 
         // Duplicate payment check
@@ -131,9 +120,41 @@ public class PaymentService {
             Long apartmentId,
             Pageable pageable) {
 
-        if (!apartmentRepository.existsById(apartmentId)) {
-            throw new IllegalArgumentException(
-                    "Resident not found");
+        Long userId = currentUserService.getCurrentUserId();
+
+        Apartment apartment = apartmentRepository.findById(apartmentId)
+                .orElseThrow(() ->
+                        new IllegalArgumentException("Apartment not found"));
+
+        Long societyId = apartment.getSociety().getId();
+
+        // Validate society membership and allowed roles
+        societyAuthorizationService.validateSocietyAccess(
+                userId,
+                societyId,
+                List.of("ADMIN", "MANAGER", "RESIDENT")
+        );
+
+        // Check whether the user is an ADMIN or MANAGER
+        boolean hasManagementAccess =
+                userSocietyAccessRepository
+                        .existsByUser_IdAndSociety_IdAndRoleInAndActiveTrue(
+                                userId,
+                                societyId,
+                                List.of("ADMIN", "MANAGER")
+                        );
+
+        // Residents can access only their own apartment
+        if (!hasManagementAccess) {
+            residentRepository
+                    .findByUser_IdAndApartment_IdAndActiveTrue(
+                            userId,
+                            apartmentId
+                    )
+                    .orElseThrow(() ->
+                            new org.springframework.security.access.AccessDeniedException(
+                                    "You cannot access payments for this apartment"
+                            ));
         }
 
         return paymentRepository
@@ -144,17 +165,26 @@ public class PaymentService {
     @Transactional
     public PaymentResponse markAsPaid(Long paymentId) {
 
+        Long userId = currentUserService.getCurrentUserId();
+
         Payment payment = paymentRepository.findById(paymentId)
                 .orElseThrow(() ->
                         new IllegalArgumentException(
                                 "Payment not found"));
+
+        Apartment apartment = payment.getApartment();
+
+        societyAuthorizationService.validateSocietyAccess(
+                userId,
+                apartment.getSociety().getId(),
+                List.of("ADMIN", "MANAGER")
+        );
 
         if (payment.getStatus() != PaymentStatus.PENDING &&
                 payment.getStatus() != PaymentStatus.OVERDUE) {
             throw new IllegalArgumentException(
                     "Only pending or overdue payments can be paid");
         }
-
         payment.setStatus(PaymentStatus.PAID);
         payment.setPaidAt(LocalDateTime.now());
 
@@ -179,33 +209,45 @@ public class PaymentService {
     }
 
     @Transactional(readOnly = true)
-    public long countPendingPaymentsBySocietyId(Long societyId) {
+    public List<PaymentResponse> getOverduePayments(Long societyId) {
 
         if (societyId == null || societyId <= 0) {
             throw new IllegalArgumentException("Invalid society ID");
         }
 
-        return paymentRepository
-                .countByApartment_Society_IdAndStatus(
-                        societyId,
-                        PaymentStatus.PENDING
-                );
-    }
+        Long userId = currentUserService.getCurrentUserId();
 
-    @Transactional(readOnly = true)
-    public List<PaymentResponse> getOverduePayments(Long societyId) {
-
-        // Validate society and user access.
+        societyAuthorizationService.validateSocietyAccess(
+                userId,
+                societyId,
+                List.of("ADMIN", "MANAGER", "RESIDENT")
+        );
 
         List<Payment> payments =
-                paymentRepository
-                        .findByApartment_Society_IdAndStatus(
-                                societyId,
-                                PaymentStatus.OVERDUE
-                        );
+                paymentRepository.findByApartment_Society_IdAndStatus(
+                        societyId,
+                        PaymentStatus.OVERDUE
+                );
 
         return payments.stream()
                 .map(this::toResponse)
                 .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public Long getPendingPaymentCount(Long societyId) {
+
+        if (societyId == null || societyId <= 0) {
+            throw new IllegalArgumentException("Invalid society ID");
+        }
+        Long userId = currentUserService.getCurrentUserId();
+
+        societyAuthorizationService.validateSocietyAccess(
+                userId,
+                societyId,
+                List.of("ADMIN", "MANAGER", "RESIDENT")
+        );
+
+        return paymentRepository.countActivePaymentsBySocietyAndStatus(societyId, PaymentStatus.PENDING);
     }
 }

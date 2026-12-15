@@ -52,4 +52,13 @@ public class ResidentController {
         return ResponseEntity.ok(residentService.searchResidents(request));
     }
 
+    @GetMapping("/societies/{societyId}/residents/count")
+    public ResponseEntity<Long> getResidentCount(
+            @PathVariable Long societyId) {
+
+        return ResponseEntity.ok(
+                residentService.countResidentsBySocietyId(societyId)
+        );
+    }
+
 }

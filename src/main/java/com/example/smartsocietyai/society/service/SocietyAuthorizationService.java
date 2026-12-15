@@ -60,6 +60,13 @@ public class SocietyAuthorizationService {
             Long societyId,
             List<String> allowedRoles) {
 
+        if (userId == null || societyId == null ||
+                allowedRoles == null || allowedRoles.isEmpty()) {
+            throw new AccessDeniedException(
+                    "Invalid user, society or role information."
+            );
+        }
+
         boolean hasAccess =
                 accessRepository
                         .existsByUser_IdAndSociety_IdAndRoleInAndActiveTrue(

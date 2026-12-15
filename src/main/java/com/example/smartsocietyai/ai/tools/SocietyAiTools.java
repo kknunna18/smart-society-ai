@@ -138,7 +138,7 @@ public class SocietyAiTools {
                     }
 
                     long count =
-                            paymentService.countPendingPaymentsBySocietyId(
+                            paymentService.getPendingPaymentCount(
                                     societyId
                             );
 

@@ -7,6 +7,7 @@ import com.example.smartsocietyai.resident.ResidentSpecification;
 import com.example.smartsocietyai.resident.dto.*;
 import com.example.smartsocietyai.resident.entity.Resident;
 import com.example.smartsocietyai.resident.repository.ResidentRepository;
+import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -16,6 +17,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
+import com.example.smartsocietyai.common.security.CurrentUserService;
+import com.example.smartsocietyai.society.service.SocietyAuthorizationService;
 
 import java.util.List;
 import java.util.Optional;
@@ -23,20 +26,18 @@ import java.util.Set;
 
 @Service
 @Transactional
+@RequiredArgsConstructor
 public class ResidentService {
 
     private final ResidentRepository residentRepository;
     private final ApartmentRepository apartmentRepository;
     private final ResidentMapper residentMapper;
+    private final SocietyAuthorizationService societyAuthorizationService;
+    private final CurrentUserService currentUserService;
 
     private static final Set<String> ALLOWED_SORT_FIELDS = Set.of("firstName", "lastName", "email", "phoneNumber");
 
-    public ResidentService(ResidentRepository residentRepository,
-                           ApartmentRepository apartmentRepository, ResidentMapper residentMapper) {
-        this.residentRepository = residentRepository;
-        this.apartmentRepository = apartmentRepository;
-        this.residentMapper = residentMapper;
-    }
+
 
     public ResidentResponse createResident(Long apartmentId, ResidentRequest request) {
         Apartment apartment = apartmentRepository.findById(apartmentId)
@@ -141,7 +142,17 @@ public class ResidentService {
 
     @Transactional(readOnly = true)
     public long countResidentsBySocietyId(Long societyId) {
-        return residentRepository.countByApartment_Society_Id(societyId);
+
+        Long userId = currentUserService.getCurrentUserId();
+
+        societyAuthorizationService.validateSocietyAccess(
+                userId,
+                societyId,
+                List.of("ADMIN", "MANAGER", "RESIDENT")
+        );
+
+        return residentRepository
+                .countByApartment_Society_IdAndActiveTrue(societyId);
     }
 
     @Transactional(readOnly = true)

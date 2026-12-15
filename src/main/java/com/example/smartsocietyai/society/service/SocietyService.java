@@ -2,6 +2,8 @@ package com.example.smartsocietyai.society.service;
 
 import com.example.smartsocietyai.apartment.entity.Apartment;
 import com.example.smartsocietyai.apartment.repository.ApartmentRepository;
+import com.example.smartsocietyai.auth.reposiotry.UserSocietyAccessRepository;
+import com.example.smartsocietyai.common.security.CurrentUserService;
 import com.example.smartsocietyai.resident.entity.Resident;
 import com.example.smartsocietyai.resident.repository.ResidentRepository;
 import com.example.smartsocietyai.society.SocietyMapper;
@@ -9,16 +11,17 @@ import com.example.smartsocietyai.society.dto.*;
 import com.example.smartsocietyai.society.entity.Society;
 import com.example.smartsocietyai.society.repository.CustomSocietyRepository;
 import com.example.smartsocietyai.society.repository.SocietyRepository;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.NoSuchElementException;
-import java.util.Optional;
 
 @Service
 @Transactional
+@RequiredArgsConstructor
 public class SocietyService {
 
     private final SocietyRepository societyRepository;
@@ -26,16 +29,10 @@ public class SocietyService {
     private final CustomSocietyRepository customSocietyRepository;
     private final ApartmentRepository apartmentRepository;
     private final ResidentRepository residentRepository;
+    private final SocietyAuthorizationService societyAuthorizationService;
+    private final CurrentUserService currentUserService;
+    private final UserSocietyAccessRepository userSocietyAccessRepository;
 
-    public SocietyService(SocietyRepository societyRepository, SocietyMapper societyMapper,
-                          CustomSocietyRepository customSocietyRepository, ApartmentRepository apartmentRepository,
-                          ResidentRepository residentRepository) {
-        this.societyRepository = societyRepository;
-        this.societyMapper = societyMapper;
-        this.customSocietyRepository = customSocietyRepository;
-        this.apartmentRepository = apartmentRepository;
-        this.residentRepository = residentRepository;
-    }
 
     public SocietyResponse createSociety(SocietyRequest request) {
         if (societyRepository.findByCode(request.code()).isPresent()) {
@@ -68,28 +65,64 @@ public class SocietyService {
 
     @Transactional(readOnly = true)
     public SocietyResponse getSocietyDetails(Long societyId) {
+
+        if (societyId == null || societyId <= 0) {
+            throw new IllegalArgumentException("Invalid society ID");
+        }
+
+        Long userId = currentUserService.getCurrentUserId();
+
+        societyAuthorizationService.validateSocietyAccess(
+                userId,
+                societyId,
+                List.of("ADMIN", "MANAGER", "RESIDENT")
+        );
+
         return societyRepository.findById(societyId)
                 .map(this::toResponse)
-                .orElseThrow(() -> new NoSuchElementException(
-                        "Society not found: " + societyId
-                ));
+                .orElseThrow(() ->
+                        new NoSuchElementException(
+                                "Society not found: " + societyId
+                        ));
     }
+
 
     @Transactional(readOnly = true)
     public Society getSocietyById(Long societyId) {
+
+        Long userId = currentUserService.getCurrentUserId();
+
+        societyAuthorizationService.validateSocietyAccess(
+                userId,
+                societyId,
+                List.of("ADMIN", "MANAGER", "RESIDENT")
+        );
+
         return societyRepository.findById(societyId)
-                .orElseThrow(NoSuchElementException::new);
+                .orElseThrow(() ->
+                        new NoSuchElementException("Society not found"));
     }
 
     @Transactional
     public SocietyResponse updateSociety(SocietyRequest request) {
-        Optional<Society> society = societyRepository.findById(request.id());
-        society.ifPresent(society1 -> {
-            societyMapper.toSocietyEntity(request, society1);
-        });
-        assert society.orElse(null) != null;
-        societyRepository.save(society.orElse(null));
-        return societyMapper.toSocietyResponse(society.orElse(null));
+
+        Long userId = currentUserService.getCurrentUserId();
+
+        Society society = societyRepository.findById(request.id())
+                .orElseThrow(() ->
+                        new NoSuchElementException("Society not found"));
+
+        societyAuthorizationService.validateSocietyAccess(
+                userId,
+                society.getId(),
+                List.of("ADMIN")
+        );
+
+        societyMapper.toSocietyEntity(request, society);
+
+        Society updated = societyRepository.save(society);
+
+        return toResponse(updated);
     }
 
     @Transactional
@@ -101,6 +134,18 @@ public class SocietyService {
     }
 
     public DeleteSocietyResponse deleteBySocietyId(Long societyId) {
+
+        Long userId = currentUserService.getCurrentUserId();
+
+        Society society = societyRepository.findById(societyId)
+                .orElseThrow(() ->
+                        new NoSuchElementException("Society not found"));
+
+        societyAuthorizationService.validateSocietyAccess(
+                userId,
+                societyId,
+                List.of("ADMIN")
+        );
 
         List<Apartment> apartments = apartmentRepository.findBySocietyId(societyId);
         apartments.forEach(apartment -> {
@@ -114,13 +159,28 @@ public class SocietyService {
             apartment.setDeletedAt(LocalDateTime.now());
             apartmentRepository.save(apartment);
         });
-        Optional<Society> optional = societyRepository.findById(societyId);
-        optional.ifPresent(society -> {
-            society.setActive(false);
-            society.setDeletedAt(LocalDateTime.now());
-            societyRepository.save(society);
-        });
+
+
+        society.setActive(false);
+        society.setDeletedAt(LocalDateTime.now());
+        societyRepository.save(society);
+
 
         return DeleteSocietyResponse.builder().societyId(societyId).build();
+    }
+
+    @Transactional(readOnly = true)
+    public List<SocietyResponse> getMySocieties() {
+
+        Long userId = currentUserService.getCurrentUserId();
+
+        List<Long> societyIds =
+                userSocietyAccessRepository
+                        .findActiveSocietyIdsByUserId(userId);
+
+        return societyRepository.findAllById(societyIds)
+                .stream()
+                .map(this::toResponse)
+                .toList();
     }
 }

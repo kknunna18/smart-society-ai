@@ -2,9 +2,7 @@ package com.example.smartsocietyai.society.entity;
 
 import com.example.smartsocietyai.apartment.entity.Apartment;
 import jakarta.persistence.*;
-import lombok.AccessLevel;
-import lombok.Getter;
-import lombok.Setter;
+import lombok.*;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -14,9 +12,11 @@ import java.util.List;
 @Getter
 @Setter
 @Table(name = "societies")
+@AllArgsConstructor
+
 public class Society {
 
-    @Setter(AccessLevel.NONE)
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -48,7 +48,7 @@ public class Society {
 
     private LocalDateTime deletedAt;
 
-    protected Society() {
+    public Society() {
     }
 
     public Society(String code, String name, String address) {

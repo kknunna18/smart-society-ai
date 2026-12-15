@@ -6,6 +6,7 @@ import org.springframework.ai.chat.client.advisor.MessageChatMemoryAdvisor;
 import org.springframework.ai.chat.memory.ChatMemory;
 import org.springframework.ai.chat.memory.ChatMemoryRepository;
 import org.springframework.ai.chat.memory.MessageWindowChatMemory;
+import org.springframework.ai.mcp.SyncMcpToolCallbackProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -24,13 +25,15 @@ public class AIConfig {
     public ChatClient chatClient(
             ChatClient.Builder builder,
             ChatMemory chatMemory,
-            SocietyAiTools societyAiTools) {
+            SocietyAiTools societyAiTools, SyncMcpToolCallbackProvider mcpTools) {
 
         return builder
                 .defaultAdvisors(
                         MessageChatMemoryAdvisor.builder(chatMemory).build()
                 )
                 .defaultTools(societyAiTools)
+                // Remote MCP tools
+                .defaultToolCallbacks(mcpTools)
                 .build();
     }
 }

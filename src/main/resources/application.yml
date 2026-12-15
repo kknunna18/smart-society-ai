@@ -23,6 +23,27 @@ spring:
         options:
           model: gpt-6-luna
           temperature: 1.0
+          reasoning-effort: none
+      embedding:
+        options:
+          model: text-embedding-3-small
+    vectorstore:
+      pgvector:
+        initialize-schema: true
+        index-type: HNSW
+        distance-type: COSINE_DISTANCE
+    mcp:
+      client:
+        enabled: true
+        name: smart-society-ai-client
+        version: 1.0.0
+        type: SYNC
+        request-timeout: 30s
+        streamable-http:
+          connections:
+            smart-society-mcp-server:
+              url: http://localhost:8081
+              endpoint: /mcp
 server:
   port: 8080
 
@@ -35,3 +56,12 @@ app:
   jwt:
     secret: ${JWT_SECRET}
     expiration: 3600000
+servlet:
+  multipart:
+    max-file-size: 10MB
+    max-request-size: 10MB
+logging:
+  level:
+    org.springframework.ai.mcp: DEBUG
+    org.springframework.ai.chat: DEBUG
+    io.modelcontextprotocol: DEBUG
