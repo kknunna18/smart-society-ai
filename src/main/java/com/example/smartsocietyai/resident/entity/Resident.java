@@ -53,12 +53,13 @@ public class Resident {
     }
 
     public Resident(String firstName, String lastName, String email,
-                    String phone, Apartment apartment) {
+                    String phone, Apartment apartment,UserAccount user) {
         this.firstName = firstName;
         this.lastName = lastName;
         this.email = email;
         this.phone = phone;
         this.apartment = apartment;
+        this.user=user;
     }
 
 }

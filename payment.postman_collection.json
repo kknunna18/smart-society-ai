@@ -56,8 +56,13 @@
         },
         "url": {
           "raw": "{{baseUrl}}/api/payments",
-          "host": ["{{baseUrl}}"],
-          "path": ["api", "payments"]
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "payments"
+          ]
         }
       }
     },
@@ -68,8 +73,15 @@
         "header": [],
         "url": {
           "raw": "{{baseUrl}}/api/payments/resident/{{residentId}}?page=0&size=10&sort=dueDate,asc",
-          "host": ["{{baseUrl}}"],
-          "path": ["api", "payments", "resident", "{{residentId}}"],
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "payments",
+            "resident",
+            "{{residentId}}"
+          ],
           "query": [
             {
               "key": "page",
@@ -94,8 +106,15 @@
         "header": [],
         "url": {
           "raw": "{{baseUrl}}/api/payments/{{paymentId}}/pay",
-          "host": ["{{baseUrl}}"],
-          "path": ["api", "payments", "{{paymentId}}", "pay"]
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "payments",
+            "{{paymentId}}",
+            "pay"
+          ]
         },
         "description": "Only pending or overdue payments can be marked as paid."
       }

@@ -15,11 +15,11 @@ import java.util.List;
 @Getter
 @Setter
 @Table(
-    name = "apartments",
-    uniqueConstraints = @UniqueConstraint(
-        name = "uk_apartment_society_number",
-        columnNames = {"society_id", "apartment_number"}
-    )
+        name = "apartments",
+        uniqueConstraints = @UniqueConstraint(
+                name = "uk_apartment_society_number",
+                columnNames = {"society_id", "apartment_number"}
+        )
 )
 public class Apartment {
 

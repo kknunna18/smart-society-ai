@@ -1,21 +1,23 @@
 spring:
   application:
     name: smart-society-ai
-
   datasource:
-    url: jdbc:postgresql://localhost:5432/smart_society
-    username: society_user
-    password: society_dev_password
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
     driver-class-name: org.postgresql.Driver
-
   jpa:
     hibernate:
       ddl-auto: update
     open-in-view: false
-    show-sql: true
+    show-sql: false
     properties:
       hibernate:
         format_sql: true
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 10MB
   ai:
     openai:
       api-key: ${OPENAI_API_KEY}
@@ -42,11 +44,10 @@ spring:
         streamable-http:
           connections:
             smart-society-mcp-server:
-              url: http://localhost:8081
+              url: ${MCP_SERVER_URL}
               endpoint: /mcp
 server:
-  port: 8080
-
+  port: ${SERVER_PORT}
 management:
   endpoints:
     web:
@@ -55,13 +56,9 @@ management:
 app:
   jwt:
     secret: ${JWT_SECRET}
-    expiration: 3600000
-servlet:
-  multipart:
-    max-file-size: 10MB
-    max-request-size: 10MB
+    expiration: ${JWT_EXPIRATION_MS}
 logging:
   level:
-    org.springframework.ai.mcp: DEBUG
-    org.springframework.ai.chat: DEBUG
-    io.modelcontextprotocol: DEBUG
+    org.springframework.ai.mcp: INFO
+    org.springframework.ai.chat: INFO
+    io.modelcontextprotocol: INFO

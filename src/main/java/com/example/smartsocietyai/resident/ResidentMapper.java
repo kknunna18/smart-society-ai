@@ -2,8 +2,6 @@ package com.example.smartsocietyai.resident;
 
 import com.example.smartsocietyai.resident.dto.ResidentRequest;
 import com.example.smartsocietyai.resident.entity.Resident;
-import com.example.smartsocietyai.society.dto.SocietyRequest;
-import com.example.smartsocietyai.society.entity.Society;
 import org.mapstruct.InjectionStrategy;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;

@@ -3,10 +3,11 @@ package com.example.smartsocietyai.payment.controller;
 
 import com.example.smartsocietyai.payment.response.PaymentResponse;
 import com.example.smartsocietyai.payment.service.PendingPaymentService;
-
 import lombok.RequiredArgsConstructor;
-
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 
 import java.util.UUID;
 

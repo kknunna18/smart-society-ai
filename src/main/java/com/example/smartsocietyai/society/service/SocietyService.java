@@ -11,7 +11,11 @@ import com.example.smartsocietyai.society.dto.*;
 import com.example.smartsocietyai.society.entity.Society;
 import com.example.smartsocietyai.society.repository.CustomSocietyRepository;
 import com.example.smartsocietyai.society.repository.SocietyRepository;
+import com.example.smartsocietyai.society.util.SocietyRoles;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,154 +37,106 @@ public class SocietyService {
     private final CurrentUserService currentUserService;
     private final UserSocietyAccessRepository userSocietyAccessRepository;
 
-
     public SocietyResponse createSociety(SocietyRequest request) {
+        requirePlatformAdministrator();
         if (societyRepository.findByCode(request.code()).isPresent()) {
-            throw new IllegalArgumentException(
-                    "Society code already exists: " + request.code()
-            );
+            throw new IllegalArgumentException("Society code already exists: " + request.code());
         }
-
-        Society society = new Society(
-                request.code(), request.name(), request.address()
-        );
-
+        Society society = new Society(request.code(), request.name(), request.address());
         return toResponse(societyRepository.save(society));
     }
 
+    /**
+     * Returns only societies the authenticated user is actively assigned to.
+     */
     @Transactional(readOnly = true)
     public List<SocietyResponse> getAllSocieties() {
-        return societyRepository.findAll()
-                .stream()
-                .map(this::toResponse)
-                .toList();
+        return getMySocieties();
     }
 
     private SocietyResponse toResponse(Society society) {
-        return new SocietyResponse(
-                society.getId(), society.getCode(), society.getName(),
-                society.getAddress(), society.getCreatedAt()
-        );
+        return new SocietyResponse(society.getId(), society.getCode(), society.getName(),
+                society.getAddress(), society.getCreatedAt());
     }
 
     @Transactional(readOnly = true)
     public SocietyResponse getSocietyDetails(Long societyId) {
-
-        if (societyId == null || societyId <= 0) {
-            throw new IllegalArgumentException("Invalid society ID");
-        }
-
         Long userId = currentUserService.getCurrentUserId();
-
-        societyAuthorizationService.validateSocietyAccess(
-                userId,
-                societyId,
-                List.of("ADMIN", "MANAGER", "RESIDENT")
-        );
-
+        societyAuthorizationService.validateSocietyAccess(userId, societyId, SocietyRoles.ALL_MEMBERS);
         return societyRepository.findById(societyId)
+                .filter(Society::getActive)
                 .map(this::toResponse)
-                .orElseThrow(() ->
-                        new NoSuchElementException(
-                                "Society not found: " + societyId
-                        ));
+                .orElseThrow(() -> new NoSuchElementException("Society not found: " + societyId));
     }
-
 
     @Transactional(readOnly = true)
     public Society getSocietyById(Long societyId) {
-
         Long userId = currentUserService.getCurrentUserId();
-
-        societyAuthorizationService.validateSocietyAccess(
-                userId,
-                societyId,
-                List.of("ADMIN", "MANAGER", "RESIDENT")
-        );
-
+        societyAuthorizationService.validateSocietyAccess(userId, societyId, SocietyRoles.ALL_MEMBERS);
         return societyRepository.findById(societyId)
-                .orElseThrow(() ->
-                        new NoSuchElementException("Society not found"));
+                .filter(Society::getActive)
+                .orElseThrow(() -> new NoSuchElementException("Society not found: " + societyId));
     }
 
-    @Transactional
     public SocietyResponse updateSociety(SocietyRequest request) {
-
+        if (request.id() == null || request.id() <= 0) {
+            throw new IllegalArgumentException("A valid society ID is required.");
+        }
         Long userId = currentUserService.getCurrentUserId();
-
         Society society = societyRepository.findById(request.id())
-                .orElseThrow(() ->
-                        new NoSuchElementException("Society not found"));
-
-        societyAuthorizationService.validateSocietyAccess(
-                userId,
-                society.getId(),
-                List.of("ADMIN")
-        );
-
+                .filter(Society::getActive)
+                .orElseThrow(() -> new NoSuchElementException("Society not found"));
+        societyAuthorizationService.validateSocietyAccess(userId, society.getId(), List.of(SocietyRoles.ADMIN));
         societyMapper.toSocietyEntity(request, society);
-
-        Society updated = societyRepository.save(society);
-
-        return toResponse(updated);
+        return toResponse(societyRepository.save(society));
     }
 
-    @Transactional
+    @Transactional(readOnly = true)
     public SearchSocietyResponse searchSociety(SearchSocietyRequest request) {
         SearchSocietyResponse response = new SearchSocietyResponse();
-        List<SearchSocietyDto> societies = customSocietyRepository.searchSociety(request);
-        response.setResponseData(societies);
+        response.setResponseData(customSocietyRepository.searchSociety(request));
         return response;
     }
 
     public DeleteSocietyResponse deleteBySocietyId(Long societyId) {
-
         Long userId = currentUserService.getCurrentUserId();
-
         Society society = societyRepository.findById(societyId)
-                .orElseThrow(() ->
-                        new NoSuchElementException("Society not found"));
+                .filter(Society::getActive)
+                .orElseThrow(() -> new NoSuchElementException("Society not found"));
+        societyAuthorizationService.validateSocietyAccess(userId, societyId, List.of(SocietyRoles.ADMIN));
 
-        societyAuthorizationService.validateSocietyAccess(
-                userId,
-                societyId,
-                List.of("ADMIN")
-        );
-
+        LocalDateTime deletedAt = LocalDateTime.now();
         List<Apartment> apartments = apartmentRepository.findBySocietyId(societyId);
-        apartments.forEach(apartment -> {
-            List<Resident> residents = residentRepository.findByApartment_Id(apartment.getId());
-            residents.forEach(resident -> {
+        for (Apartment apartment : apartments) {
+            for (Resident resident : residentRepository.findByApartment_Id(apartment.getId())) {
                 resident.setActive(false);
-                resident.setDeletedAt(LocalDateTime.now());
-                residentRepository.save(resident);
-            });
+                resident.setDeletedAt(deletedAt);
+            }
             apartment.setActive(false);
-            apartment.setDeletedAt(LocalDateTime.now());
-            apartmentRepository.save(apartment);
-        });
-
-
+            apartment.setDeletedAt(deletedAt);
+        }
         society.setActive(false);
-        society.setDeletedAt(LocalDateTime.now());
-        societyRepository.save(society);
-
-
+        society.setDeletedAt(deletedAt);
         return DeleteSocietyResponse.builder().societyId(societyId).build();
     }
 
     @Transactional(readOnly = true)
     public List<SocietyResponse> getMySocieties() {
-
         Long userId = currentUserService.getCurrentUserId();
-
-        List<Long> societyIds =
-                userSocietyAccessRepository
-                        .findActiveSocietyIdsByUserId(userId);
-
-        return societyRepository.findAllById(societyIds)
-                .stream()
+        List<Long> societyIds = userSocietyAccessRepository.findActiveSocietyIdsByUserId(userId);
+        return societyRepository.findAllById(societyIds).stream()
+                .filter(society -> Boolean.TRUE.equals(society.getActive()))
                 .map(this::toResponse)
                 .toList();
+    }
+
+    private void requirePlatformAdministrator() {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        boolean platformAdmin = authentication != null && authentication.getAuthorities().stream()
+                .anyMatch(authority -> "ROLE_PLATFORM_ADMIN".equals(authority.getAuthority()));
+        if (!platformAdmin) {
+            throw new AccessDeniedException(
+                    "Society creation requires a platform administrator. Configure this authority in your identity model first.");
+        }
     }
 }

@@ -1,63 +1,104 @@
 package com.example.smartsocietyai.resident;
 
+import com.example.smartsocietyai.auth.entity.UserSocietyAccess;
 import com.example.smartsocietyai.resident.entity.Resident;
+import com.example.smartsocietyai.society.util.SocietyRoles;
+import jakarta.persistence.criteria.Predicate;
+import jakarta.persistence.criteria.Root;
+import jakarta.persistence.criteria.Subquery;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.util.StringUtils;
 
-public class ResidentSpecification {
+public final class ResidentSpecification {
+
     private ResidentSpecification() {
     }
 
-    public static Specification<Resident> hasFirstName(final String firstName) {
-
-        return ((root, query, criteriaBuilder) -> {
-
-            if (firstName == null || firstName.isEmpty()) {
-                return criteriaBuilder.conjunction();
-            }
-            return criteriaBuilder.like(criteriaBuilder.lower(root.get("firstName")), "%" + firstName.trim().toLowerCase() + "%");
-        });
+    public static Specification<Resident> hasFirstName(String value) {
+        return (root, query, cb) -> !StringUtils.hasText(value)
+                ? cb.conjunction()
+                : cb.like(cb.lower(root.get("firstName")), contains(value));
     }
 
-    public static Specification<Resident> hasLastName(final String lastName) {
-
-        return (((root, query, criteriaBuilder) -> {
-            if (lastName == null || lastName.isEmpty()) {
-                return criteriaBuilder.conjunction();
-            }
-            return criteriaBuilder.like(criteriaBuilder.lower(root.get("lastName")), lastName.trim().toLowerCase());
-        }));
-    }
-    public static Specification<Resident> hasId(final Long id) {
-        return (((root, query, criteriaBuilder) -> {
-            if (id == null || id <= 0) {
-                return criteriaBuilder.conjunction();
-            }
-            return criteriaBuilder.equal(root.get("id"), id);
-        }));
+    public static Specification<Resident> hasLastName(String value) {
+        return (root, query, cb) -> !StringUtils.hasText(value)
+                ? cb.conjunction()
+                : cb.like(cb.lower(root.get("lastName")), contains(value));
     }
 
-    public static Specification<Resident> hasEmail(final String email) {
-        return (((root, query, criteriaBuilder) ->  {
-            if (email == null || email.isEmpty()) {
-                return criteriaBuilder.conjunction();
-            }
-            return criteriaBuilder.like(criteriaBuilder.lower(root.get("email")), email);
-        }));
+    public static Specification<Resident> hasId(Long id) {
+        return (root, query, cb) -> id == null || id <= 0
+                ? cb.conjunction() : cb.equal(root.get("id"), id);
     }
-    public static Specification<Resident> hasPhoneNumber(final String phoneNumber) {
-        return (((root, query, criteriaBuilder) ->  {
-            if (phoneNumber == null || phoneNumber.isEmpty()) {
-                return criteriaBuilder.conjunction();
-            }
-            return criteriaBuilder.like(criteriaBuilder.lower(root.get("phone")), phoneNumber);
-        }));
+
+    public static Specification<Resident> hasEmail(String value) {
+        return (root, query, cb) -> !StringUtils.hasText(value)
+                ? cb.conjunction()
+                : cb.like(cb.lower(root.get("email")), contains(value));
     }
-    public static Specification<Resident> hasApartmentId(final Long apartmentId) {
-        return (((root, query, criteriaBuilder) ->  {
-            if (apartmentId == null || apartmentId <= 0) {
-                return criteriaBuilder.conjunction();
+
+    public static Specification<Resident> hasPhoneNumber(String value) {
+        return (root, query, cb) -> !StringUtils.hasText(value)
+                ? cb.conjunction()
+                : cb.like(root.get("phone"), "%" + value.trim() + "%");
+    }
+
+    public static Specification<Resident> hasApartmentId(Long apartmentId) {
+        return (root, query, cb) -> apartmentId == null || apartmentId <= 0
+                ? cb.conjunction()
+                : cb.equal(root.get("apartment").get("id"), apartmentId);
+    }
+
+    /**
+     * Managers see active residents in societies they manage.
+     * Residents see only their own linked resident records.
+     */
+    public static Specification<Resident> accessibleToUser(Long userId) {
+        return (root, query, cb) -> {
+            if (userId == null) {
+                return cb.disjunction();
             }
-            return criteriaBuilder.equal(root.get("apartment").get("id"), apartmentId);
-        }));
+
+            Subquery<Long> managementAccess = query.subquery(Long.class);
+            Root<UserSocietyAccess> manager = managementAccess.from(UserSocietyAccess.class);
+            managementAccess.select(manager.get("id"));
+            managementAccess.where(
+                    cb.equal(manager.get("user").get("id"), userId),
+                    cb.equal(manager.get("society").get("id"),
+                            root.get("apartment").get("society").get("id")),
+                    cb.isTrue(manager.get("active")),
+                    manager.get("role").in(SocietyRoles.MANAGEMENT),
+                    cb.isTrue(manager.get("society").get("active"))
+            );
+
+            Subquery<Long> residentAccess = query.subquery(Long.class);
+            Root<UserSocietyAccess> residentMembership = residentAccess.from(UserSocietyAccess.class);
+            residentAccess.select(residentMembership.get("id"));
+            residentAccess.where(
+                    cb.equal(residentMembership.get("user").get("id"), userId),
+                    cb.equal(residentMembership.get("society").get("id"),
+                            root.get("apartment").get("society").get("id")),
+                    cb.isTrue(residentMembership.get("active")),
+                    cb.equal(residentMembership.get("role"), SocietyRoles.RESIDENT),
+                    cb.isTrue(residentMembership.get("society").get("active"))
+            );
+
+            Predicate activeRecords = cb.and(
+                    cb.isTrue(root.get("active")),
+                    cb.isTrue(root.get("apartment").get("active")),
+                    cb.isTrue(root.get("apartment").get("society").get("active"))
+            );
+            Predicate ownResident = cb.and(
+                    cb.equal(root.get("user").get("id"), userId),
+                    cb.exists(residentAccess)
+            );
+
+            return cb.and(activeRecords,
+                    cb.or(cb.exists(managementAccess), ownResident));
+        };
+    }
+
+    private static String contains(String value) {
+        return "%" + value.trim().toLowerCase(java.util.Locale.ROOT) + "%";
     }
 }

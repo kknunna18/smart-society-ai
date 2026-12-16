@@ -21,9 +21,8 @@ public class ResidentController {
 
     @PostMapping("/apartments/{apartmentId}/residents")
     @ResponseStatus(HttpStatus.CREATED)
-    public ResidentResponse createResident(
-            @PathVariable Long apartmentId,
-            @Valid @RequestBody ResidentRequest request) {
+    public ResidentResponse createResident(@PathVariable Long apartmentId,
+                                           @Valid @RequestBody ResidentRequest request) {
         return residentService.createResident(apartmentId, request);
     }
 
@@ -32,13 +31,15 @@ public class ResidentController {
         return residentService.getResidents(apartmentId);
     }
 
-    @GetMapping("/residents/{residentId}/delete")
+    @DeleteMapping("/residents/{residentId}")
     public ResponseEntity<DeleteResidentResponse> deleteResident(@PathVariable Long residentId) {
         return ResponseEntity.ok(residentService.deleteByResidentId(residentId));
     }
 
-    @PutMapping("/apartments/{residentId}/residents")
-    public ResponseEntity<ResidentResponse> updateResident(@PathVariable Long residentId, @RequestBody ResidentRequest residentRequest) {
+    @PutMapping("/residents/{residentId}")
+    public ResponseEntity<ResidentResponse> updateResident(
+            @PathVariable Long residentId,
+            @Valid @RequestBody ResidentRequest residentRequest) {
         return ResponseEntity.ok(residentService.updateResident(residentId, residentRequest));
     }
 
@@ -48,17 +49,13 @@ public class ResidentController {
     }
 
     @PostMapping("/residents/search")
-    public ResponseEntity<SearchResidentResponse> searchResident(@Valid @RequestBody SearchResidentRequest request) {
+    public ResponseEntity<SearchResidentResponse> searchResident(
+            @Valid @RequestBody SearchResidentRequest request) {
         return ResponseEntity.ok(residentService.searchResidents(request));
     }
 
     @GetMapping("/societies/{societyId}/residents/count")
-    public ResponseEntity<Long> getResidentCount(
-            @PathVariable Long societyId) {
-
-        return ResponseEntity.ok(
-                residentService.countResidentsBySocietyId(societyId)
-        );
+    public ResponseEntity<Long> getResidentCount(@PathVariable Long societyId) {
+        return ResponseEntity.ok(residentService.countResidentsBySocietyId(societyId));
     }
-
 }

@@ -2,7 +2,6 @@ package com.example.smartsocietyai.payment.entity;
 
 import com.example.smartsocietyai.apartment.entity.Apartment;
 import com.example.smartsocietyai.payment.util.PaymentStatus;
-import com.example.smartsocietyai.resident.entity.Resident;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Data;

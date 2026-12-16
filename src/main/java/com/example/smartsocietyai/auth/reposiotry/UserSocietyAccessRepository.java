@@ -31,14 +31,14 @@ public interface UserSocietyAccessRepository
     List<Long> findActiveSocietyIdsByUserId(@Param("userId") Long userId);
 
     @Query("""
-    SELECT CASE WHEN COUNT(usa) > 0 THEN true ELSE false END
-    FROM UserSocietyAccess usa
-    WHERE usa.user.id = :userId
-      AND usa.society.id = :societyId
-      AND usa.role IN :roles
-      AND usa.active = true
-      AND usa.society.active = true
-""")
+                SELECT CASE WHEN COUNT(usa) > 0 THEN true ELSE false END
+                FROM UserSocietyAccess usa
+                WHERE usa.user.id = :userId
+                  AND usa.society.id = :societyId
+                  AND usa.role IN :roles
+                  AND usa.active = true
+                  AND usa.society.active = true
+            """)
     boolean hasActiveSocietyAccess(
             @Param("userId") Long userId,
             @Param("societyId") Long societyId,

@@ -10,4 +10,5 @@ public record ChatRequest(
         @Size(max = 4000, message = "Message is too long")
         String message
 
-) {}
+) {
+}

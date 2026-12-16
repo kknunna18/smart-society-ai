@@ -1,7 +1,6 @@
 package com.example.smartsocietyai.payment.repository;
 
 
-
 import com.example.smartsocietyai.payment.entity.PendingPaymentAction;
 import com.example.smartsocietyai.payment.util.PendingPaymentStatus;
 import jakarta.persistence.LockModeType;
@@ -19,14 +18,14 @@ public interface PendingPaymentActionRepository
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""
-        SELECT p
-        FROM PendingPaymentAction p
-        JOIN FETCH p.apartment a
-        JOIN FETCH a.society s
-        WHERE p.id = :actionId
-          AND p.userId = :userId
-          AND p.conversationId = :conversationId
-        """)
+            SELECT p
+            FROM PendingPaymentAction p
+            JOIN FETCH p.apartment a
+            JOIN FETCH a.society s
+            WHERE p.id = :actionId
+              AND p.userId = :userId
+              AND p.conversationId = :conversationId
+            """)
     Optional<PendingPaymentAction> findForConfirmation(
             @Param("actionId") UUID actionId,
             @Param("userId") Long userId,

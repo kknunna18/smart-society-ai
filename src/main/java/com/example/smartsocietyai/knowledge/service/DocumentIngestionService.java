@@ -1,4 +1,3 @@
-
 package com.example.smartsocietyai.knowledge.service;
 
 import com.example.smartsocietyai.common.security.CurrentUserService;

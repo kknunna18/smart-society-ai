@@ -2,7 +2,10 @@ package com.example.smartsocietyai.society.entity;
 
 import com.example.smartsocietyai.apartment.entity.Apartment;
 import jakarta.persistence.*;
-import lombok.*;
+import lombok.AccessLevel;
+import lombok.AllArgsConstructor;
+import lombok.Getter;
+import lombok.Setter;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -43,7 +46,6 @@ public class Society {
 
     @Column(nullable = false, columnDefinition = "boolean default true")
     private Boolean active = true;
-
 
 
     private LocalDateTime deletedAt;

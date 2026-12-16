@@ -25,6 +25,7 @@ public class UserAccount {
     @Column(nullable = false, unique = true)
     private String email;
 
+    @ToString.Exclude
     @Column(nullable = false)
     private String password;
 
@@ -38,5 +39,4 @@ public class UserAccount {
     @ToString.Exclude
     @EqualsAndHashCode.Exclude
     private List<Resident> residents = new ArrayList<>();
-
 }
