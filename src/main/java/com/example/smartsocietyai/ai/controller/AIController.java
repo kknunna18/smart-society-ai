@@ -1,3 +1,4 @@
+
 package com.example.smartsocietyai.ai.controller;
 
 import com.example.smartsocietyai.ai.dto.ChatRequest;
@@ -22,19 +23,39 @@ public class AIController {
     private final AIService aiService;
 
     @PostMapping("/chat")
-    public ChatResponse chat(@Valid @RequestBody ChatRequest request,
-                             HttpServletRequest httpRequest) {
-        String authorization = httpRequest.getHeader("Authorization");
-        if (authorization == null || !authorization.startsWith("Bearer ") || authorization.length() <= 7) {
-            throw new AccessDeniedException("Valid authentication is required.");
+    public ChatResponse chat(
+            @Valid @RequestBody ChatRequest request,
+            HttpServletRequest httpRequest) {
+
+        String authorization =
+                httpRequest.getHeader("Authorization");
+
+        if (authorization == null
+                || !authorization.startsWith("Bearer ")
+                || authorization.length() <= 7) {
+
+            throw new AccessDeniedException(
+                    "Valid authentication is required."
+            );
         }
 
         String conversationId = request.conversationId();
+
         if (conversationId == null || conversationId.isBlank()) {
             conversationId = UUID.randomUUID().toString();
         }
 
-        String answer = aiService.chat(new ChatRequest(conversationId, request.message()), authorization);
+        ChatRequest updatedRequest = new ChatRequest(
+                conversationId,
+                request.societyId(),
+                request.message()
+        );
+
+        String answer = aiService.chat(
+                updatedRequest,
+                authorization
+        );
+
         return new ChatResponse(conversationId, answer);
     }
 }

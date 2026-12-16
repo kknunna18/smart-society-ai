@@ -1,11 +1,10 @@
 package com.example.smartsocietyai.resident;
 
+import com.example.smartsocietyai.auth.entity.UserAccount;
 import com.example.smartsocietyai.auth.entity.UserSocietyAccess;
 import com.example.smartsocietyai.resident.entity.Resident;
 import com.example.smartsocietyai.society.util.SocietyRoles;
-import jakarta.persistence.criteria.Predicate;
-import jakarta.persistence.criteria.Root;
-import jakarta.persistence.criteria.Subquery;
+import jakarta.persistence.criteria.*;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.util.StringUtils;
 
@@ -88,8 +87,12 @@ public final class ResidentSpecification {
                     cb.isTrue(root.get("apartment").get("active")),
                     cb.isTrue(root.get("apartment").get("society").get("active"))
             );
+            Join<Resident, UserAccount> residentUser =
+                    root.join("user", JoinType.LEFT);
+
             Predicate ownResident = cb.and(
-                    cb.equal(root.get("user").get("id"), userId),
+                    cb.equal(residentUser.get("id"), userId),
+                    cb.isTrue(residentUser.get("active")),
                     cb.exists(residentAccess)
             );
 

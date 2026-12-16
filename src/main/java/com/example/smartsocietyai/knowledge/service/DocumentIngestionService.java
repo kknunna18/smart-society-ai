@@ -69,6 +69,12 @@ public class DocumentIngestionService {
         // 3. Extract document text
         String extractedText = extractionService.extractText(file);
 
+        if (extractedText == null || extractedText.isBlank()) {
+            throw new IllegalArgumentException(
+                    "The uploaded document contains no readable text."
+            );
+        }
+
         // 4. Save document metadata
         KnowledgeDocument document = new KnowledgeDocument();
 
@@ -94,6 +100,7 @@ public class DocumentIngestionService {
             metadata.put("societyId", societyId.toString());
             metadata.put("documentId", savedDocument.getId().toString());
             metadata.put("documentName", savedDocument.getDocumentName());
+            metadata.put("uploadedBy", userId.toString());
 
             Document originalDocument =
                     new Document(extractedText, metadata);

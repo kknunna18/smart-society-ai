@@ -1,3 +1,4 @@
+
 package com.example.smartsocietyai.ai.config;
 
 import com.example.smartsocietyai.ai.tools.SocietyAiTools;
@@ -25,14 +26,14 @@ public class AIConfig {
     public ChatClient chatClient(
             ChatClient.Builder builder,
             ChatMemory chatMemory,
-            SocietyAiTools societyAiTools, SyncMcpToolCallbackProvider mcpTools) {
+            SocietyAiTools societyAiTools,
+            SyncMcpToolCallbackProvider mcpTools) {
 
         return builder
                 .defaultAdvisors(
                         MessageChatMemoryAdvisor.builder(chatMemory).build()
                 )
                 .defaultTools(societyAiTools)
-                // Remote MCP tools
                 .defaultToolCallbacks(mcpTools)
                 .build();
     }

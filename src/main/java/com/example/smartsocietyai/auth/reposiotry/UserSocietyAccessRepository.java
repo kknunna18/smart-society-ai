@@ -38,6 +38,7 @@ public interface UserSocietyAccessRepository
                   AND usa.role IN :roles
                   AND usa.active = true
                   AND usa.society.active = true
+                  AND usa.user.active = true
             """)
     boolean hasActiveSocietyAccess(
             @Param("userId") Long userId,

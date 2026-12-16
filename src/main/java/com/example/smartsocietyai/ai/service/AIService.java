@@ -1,3 +1,4 @@
+
 package com.example.smartsocietyai.ai.service;
 
 import com.example.smartsocietyai.ai.context.ConversationContext;
@@ -25,29 +26,43 @@ public class AIService {
     private final CurrentUserService currentUserService;
 
     public String chat(ChatRequest request, String authorizationHeader) {
-        Long userId = currentUserService.getCurrentUserId();
-        String publicConversationId = request.conversationId() == null
-                || request.conversationId().isBlank()
-                ? UUID.randomUUID().toString()
-                : request.conversationId();
 
-        // ChatMemory IDs are user-scoped; a different user cannot reuse another user's history.
-        String memoryConversationId = userId + ":" + publicConversationId;
+        Long userId = currentUserService.getCurrentUserId();
+
+        String publicConversationId =
+                request.conversationId() == null
+                        || request.conversationId().isBlank()
+                        ? UUID.randomUUID().toString()
+                        : request.conversationId();
+
+        String memoryConversationId =
+                userId + ":" + publicConversationId;
+
+        if (authorizationHeader == null
+                || !authorizationHeader.startsWith("Bearer ")) {
+            throw new IllegalArgumentException(
+                    "Valid authentication is required.");
+        }
 
         try {
-            // Business confirmation records continue to use the public conversation ID.
             ConversationContext.set(publicConversationId);
 
-            List<Message> history = chatMemory.get(memoryConversationId);
-            log.debug("Chat history loaded. UserId: {}, MessageCount: {}", userId, history.size());
+            List<Message> history =
+                    chatMemory.get(memoryConversationId);
+
+            log.debug(
+                    "Chat history loaded. UserId: {}, MessageCount: {}",
+                    userId,
+                    history.size()
+            );
 
             String answer = chatClient.prompt()
                     .system("""
                             You are Smart Society AI Assistant.
-                            
+
                             Remember information provided in previous messages
                             in the same user's conversation.
-                            
+
                             For payment creation:
                             1. Collect apartment number and society ID.
                             2. Collect payment amount.
@@ -55,23 +70,37 @@ public class AIService {
                             4. Collect due date and billing period (YYYY-MM).
                             5. Summarize all details.
                             6. Ask for explicit confirmation.
-                            7. Never claim a payment was created before the authenticated
-                               confirmation endpoint succeeds.
+                            7. Never claim a payment was created before the
+                               authenticated confirmation endpoint succeeds.
                             """)
                     .user(request.message())
-                    .toolContext(Map.of("authorization", authorizationHeader))
+
+                    // Forward the authenticated user's JWT to MCP.
+                    .toolContext(Map.of(
+                            "authorization", authorizationHeader
+                    ))
+
                     .advisors(advisor -> advisor.param(
-                            ChatMemory.CONVERSATION_ID, memoryConversationId))
+                            ChatMemory.CONVERSATION_ID,
+                            memoryConversationId
+                    ))
                     .options(OpenAiChatOptions.builder()
                             .reasoningEffort("none")
                             .build())
                     .call()
                     .content();
 
-            List<Message> updatedHistory = chatMemory.get(memoryConversationId);
-            log.debug("Chat response generated. UserId: {}, MessageCount: {}",
-                    userId, updatedHistory.size());
+            List<Message> updatedHistory =
+                    chatMemory.get(memoryConversationId);
+
+            log.debug(
+                    "Chat response generated. UserId: {}, MessageCount: {}",
+                    userId,
+                    updatedHistory.size()
+            );
+
             return answer;
+
         } finally {
             ConversationContext.clear();
         }

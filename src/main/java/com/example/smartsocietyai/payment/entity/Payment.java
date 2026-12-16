@@ -3,9 +3,7 @@ package com.example.smartsocietyai.payment.entity;
 import com.example.smartsocietyai.apartment.entity.Apartment;
 import com.example.smartsocietyai.payment.util.PaymentStatus;
 import jakarta.persistence.*;
-import lombok.AllArgsConstructor;
-import lombok.Data;
-import lombok.NoArgsConstructor;
+import lombok.*;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -13,7 +11,8 @@ import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "payments")
-@Data
+@Getter
+@Setter
 @NoArgsConstructor
 @AllArgsConstructor
 public class Payment {
@@ -47,6 +46,10 @@ public class Payment {
     @Column(name = "billing_period", length = 7, nullable = false)
     private String billingPeriod;
 
+    @Version
+    @Column(nullable = false)
+    private Long version;
+
     @PrePersist
     public void prePersist() {
         this.createdAt = LocalDateTime.now();
@@ -55,6 +58,4 @@ public class Payment {
             this.status = PaymentStatus.PENDING;
         }
     }
-
-    // Generate getters and setters using IntelliJ.
 }
