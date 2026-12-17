@@ -70,14 +70,15 @@ public class SocietyAiTools {
                     conversationId, apartmentNumber, societyId, amount,
                     description, dueDate, billingPeriod);
             return "PAYMENT PREPARED - NOT CREATED.\n"
-                    + "Confirmation ID: " + action.getId() + "\n"
                     + "Society: " + action.getApartment().getSociety().getName() + "\n"
                     + "Apartment: " + action.getApartment().getApartmentNumber() + "\n"
                     + "Amount: ₹" + action.getAmount() + "\n"
                     + "Description: " + action.getDescription() + "\n"
                     + "Due date: " + action.getDueDate() + "\n"
                     + "Billing period: " + action.getBillingPeriod() + "\n\n"
-                    + "This payment has NOT been created. Awaiting explicit user confirmation.";
+                    + "This payment has NOT been created. A secure confirmation card will be displayed "
+                    + "in the application. The user must review the details and explicitly confirm there. "
+                    + "Do not ask the user to copy or provide an action ID.";
         });
     }
 }

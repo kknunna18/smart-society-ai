@@ -1,15 +1,14 @@
 package com.example.smartsocietyai.payment.repository;
 
-
 import com.example.smartsocietyai.payment.entity.PendingPaymentAction;
 import com.example.smartsocietyai.payment.util.PendingPaymentStatus;
 import jakarta.persistence.LockModeType;
-
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -30,6 +29,22 @@ public interface PendingPaymentActionRepository
             @Param("actionId") UUID actionId,
             @Param("userId") Long userId,
             @Param("conversationId") String conversationId
+    );
+
+    @Query("""
+            SELECT p
+            FROM PendingPaymentAction p
+            JOIN FETCH p.apartment a
+            JOIN FETCH a.society s
+            WHERE p.userId = :userId
+              AND p.conversationId = :conversationId
+              AND p.status = :status
+            ORDER BY p.createdAt DESC
+            """)
+    List<PendingPaymentAction> findPendingForConversation(
+            @Param("userId") Long userId,
+            @Param("conversationId") String conversationId,
+            @Param("status") PendingPaymentStatus status
     );
 
     boolean existsByApartment_IdAndBillingPeriodAndStatus(

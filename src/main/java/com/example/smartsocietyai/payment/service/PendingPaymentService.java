@@ -1,5 +1,6 @@
 package com.example.smartsocietyai.payment.service;
 
+import com.example.smartsocietyai.ai.dto.PendingPaymentActionSummary;
 import com.example.smartsocietyai.apartment.entity.Apartment;
 import com.example.smartsocietyai.apartment.service.ApartmentService;
 import com.example.smartsocietyai.common.security.CurrentUserService;
@@ -74,6 +75,35 @@ public class PendingPaymentService {
         action.setExpiresAt(LocalDateTime.now().plusMinutes(15));
         action.setBillingPeriod(billingPeriod);
         return pendingRepository.save(action);
+    }
+
+    /**
+     * Returns only the current user's unexpired-or-awaiting action in this conversation.
+     * The UUID is delivered to the authenticated UI as data, not embedded in AI prose.
+     */
+    @Transactional(readOnly = true)
+    public PendingPaymentActionSummary findAwaitingConfirmation(String conversationId) {
+        Long userId = currentUserService.getCurrentUserId();
+        if (conversationId == null || conversationId.isBlank()) {
+            return null;
+        }
+
+        return pendingRepository.findPendingForConversation(
+                        userId, conversationId, PendingPaymentStatus.AWAITING_CONFIRMATION)
+                .stream()
+                .findFirst()
+                .map(action -> new PendingPaymentActionSummary(
+                        action.getId(),
+                        action.getApartment().getSociety().getId(),
+                        action.getApartment().getSociety().getName(),
+                        action.getApartment().getApartmentNumber(),
+                        action.getAmount(),
+                        action.getDescription(),
+                        action.getDueDate(),
+                        action.getBillingPeriod(),
+                        action.getStatus().name(),
+                        action.getExpiresAt()))
+                .orElse(null);
     }
 
     @Transactional(noRollbackFor = PaymentConfirmationExpiredException.class)

@@ -1,9 +1,9 @@
-
 package com.example.smartsocietyai.ai.controller;
 
 import com.example.smartsocietyai.ai.dto.ChatRequest;
 import com.example.smartsocietyai.ai.dto.ChatResponse;
 import com.example.smartsocietyai.ai.service.AIService;
+import com.example.smartsocietyai.payment.service.PendingPaymentService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -21,41 +21,30 @@ import java.util.UUID;
 public class AIController {
 
     private final AIService aiService;
+    private final PendingPaymentService pendingPaymentService;
 
     @PostMapping("/chat")
-    public ChatResponse chat(
-            @Valid @RequestBody ChatRequest request,
-            HttpServletRequest httpRequest) {
-
-        String authorization =
-                httpRequest.getHeader("Authorization");
-
-        if (authorization == null
-                || !authorization.startsWith("Bearer ")
-                || authorization.length() <= 7) {
-
-            throw new AccessDeniedException(
-                    "Valid authentication is required."
-            );
+    public ChatResponse chat(@Valid @RequestBody ChatRequest request,
+                             HttpServletRequest httpRequest) {
+        String authorization = httpRequest.getHeader("Authorization");
+        if (authorization == null || !authorization.startsWith("Bearer ") || authorization.length() <= 7) {
+            throw new AccessDeniedException("Valid authentication is required.");
         }
 
         String conversationId = request.conversationId();
-
         if (conversationId == null || conversationId.isBlank()) {
             conversationId = UUID.randomUUID().toString();
         }
 
-        ChatRequest updatedRequest = new ChatRequest(
-                conversationId,
-                request.societyId(),
-                request.message()
-        );
-
         String answer = aiService.chat(
-                updatedRequest,
+                new ChatRequest(
+                        conversationId,
+                        request.societyId(),
+                        request.message()
+                ),
                 authorization
         );
-
-        return new ChatResponse(conversationId, answer);
+        var pendingAction = pendingPaymentService.findAwaitingConfirmation(conversationId);
+        return new ChatResponse(conversationId, answer, pendingAction);
     }
 }
