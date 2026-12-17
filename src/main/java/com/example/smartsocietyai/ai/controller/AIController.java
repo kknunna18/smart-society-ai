@@ -29,6 +29,8 @@ public class AIController {
         String conversationId = request.conversationId();
         if (conversationId == null || conversationId.isBlank()) conversationId = UUID.randomUUID().toString();
 
+        // Reject unauthorized society scope before any AI prompt or MCP tool can run.
+        conversationService.validateSocietyAccess(request.societyId());
         String answer = aiService.chat(new ChatRequest(conversationId, request.societyId(), request.message()), authorization);
         conversationService.recordExchange(conversationId, request.societyId(), request.message(), answer);
         var pendingAction = pendingPaymentService.findAwaitingConfirmation(conversationId);
