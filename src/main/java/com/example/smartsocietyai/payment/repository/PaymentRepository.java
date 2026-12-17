@@ -67,7 +67,7 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
               AND (:fromDate IS NULL OR p.dueDate >= :fromDate)
               AND (:toDate IS NULL OR p.dueDate <= :toDate)
             """)
-    Object[] getSocietyPaymentSummary(
+    List<Object[]> getSocietyPaymentSummary(
             @Param("societyId") Long societyId,
             @Param("fromDate") LocalDate fromDate,
             @Param("toDate") LocalDate toDate);
