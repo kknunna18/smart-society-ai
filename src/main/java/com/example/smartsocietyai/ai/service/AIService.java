@@ -35,8 +35,11 @@ public class AIService {
                         ? UUID.randomUUID().toString()
                         : request.conversationId();
 
+        // A conversation is scoped by authenticated user AND society.
+        // Keep the public ID in ConversationContext because payment actions
+        // are persisted against that public conversation ID.
         String memoryConversationId =
-                userId + ":" + publicConversationId;
+                userId + ":" + request.societyId() + ":" + publicConversationId;
 
         if (authorizationHeader == null
                 || !authorizationHeader.startsWith("Bearer ")) {
@@ -51,8 +54,9 @@ public class AIService {
                     chatMemory.get(memoryConversationId);
 
             log.debug(
-                    "Chat history loaded. UserId: {}, MessageCount: {}",
+                    "Chat history loaded. UserId: {}, SocietyId: {}, MessageCount: {}",
                     userId,
+                    request.societyId(),
                     history.size()
             );
 
@@ -94,8 +98,9 @@ public class AIService {
                     chatMemory.get(memoryConversationId);
 
             log.debug(
-                    "Chat response generated. UserId: {}, MessageCount: {}",
+                    "Chat response generated. UserId: {}, SocietyId: {}, MessageCount: {}",
                     userId,
+                    request.societyId(),
                     updatedHistory.size()
             );
 
