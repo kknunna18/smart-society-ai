@@ -33,8 +33,8 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
               AND a.active = true
               AND (:status IS NULL OR p.status = :status)
               AND (:apartmentId IS NULL OR a.id = :apartmentId)
-              AND (:fromDate IS NULL OR p.dueDate >= :fromDate)
-              AND (:toDate IS NULL OR p.dueDate <= :toDate)
+              AND (CAST(:fromDate AS date) IS NULL OR p.dueDate >= :fromDate)
+              AND (CAST(:toDate AS date) IS NULL OR p.dueDate <= :toDate)
               AND (LOWER(p.description) LIKE LOWER(CONCAT('%', :search, '%'))
                    OR LOWER(a.apartmentNumber) LIKE LOWER(CONCAT('%', :search, '%')))
             """)
@@ -64,8 +64,8 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
               AND s.active = true
               AND a.active = true
               AND p.status <> com.example.smartsocietyai.payment.util.PaymentStatus.CANCELLED
-              AND (:fromDate IS NULL OR p.dueDate >= :fromDate)
-              AND (:toDate IS NULL OR p.dueDate <= :toDate)
+              AND (CAST(:fromDate AS date) IS NULL OR p.dueDate >= :fromDate)
+              AND (CAST(:toDate AS date) IS NULL OR p.dueDate <= :toDate)
             """)
     List<Object[]> getSocietyPaymentSummary(
             @Param("societyId") Long societyId,
