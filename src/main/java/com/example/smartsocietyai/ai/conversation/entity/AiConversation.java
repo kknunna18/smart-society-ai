@@ -7,9 +7,11 @@ import lombok.Setter;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "ai_conversations", indexes = {
-    @Index(name = "idx_ai_conversation_owner_scope_updated", columnList = "user_id,society_id,updated_at")
-})
+@Table(name = "ai_conversations",
+    uniqueConstraints = @UniqueConstraint(name = "uk_ai_conversation_owner_scope_public_id",
+        columnNames = {"user_id", "society_id", "public_id"}),
+    indexes = @Index(name = "idx_ai_conversation_owner_scope_updated",
+        columnList = "user_id,society_id,updated_at"))
 @Getter
 @Setter
 @NoArgsConstructor
@@ -17,7 +19,7 @@ public class AiConversation {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "public_id", nullable = false, unique = true, length = 100)
+    @Column(name = "public_id", nullable = false, length = 100)
     private String publicId;
 
     @Column(name = "user_id", nullable = false)
