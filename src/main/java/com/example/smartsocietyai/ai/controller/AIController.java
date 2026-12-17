@@ -33,7 +33,7 @@ public class AIController {
         conversationService.validateSocietyAccess(request.societyId());
         String answer = aiService.chat(new ChatRequest(conversationId, request.societyId(), request.message()), authorization);
         conversationService.recordExchange(conversationId, request.societyId(), request.message(), answer);
-        var pendingAction = pendingPaymentService.findAwaitingConfirmation(conversationId);
+        var pendingAction = pendingPaymentService.findAwaitingConfirmation(conversationId, request.societyId());
         return new ChatResponse(conversationId, answer, pendingAction);
     }
 }
