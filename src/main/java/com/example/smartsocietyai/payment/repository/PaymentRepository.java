@@ -35,7 +35,7 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
               AND (:apartmentId IS NULL OR a.id = :apartmentId)
               AND (:fromDate IS NULL OR p.dueDate >= :fromDate)
               AND (:toDate IS NULL OR p.dueDate <= :toDate)
-              AND (:search IS NULL OR LOWER(p.description) LIKE LOWER(CONCAT('%', :search, '%'))
+              AND (LOWER(p.description) LIKE LOWER(CONCAT('%', :search, '%'))
                    OR LOWER(a.apartmentNumber) LIKE LOWER(CONCAT('%', :search, '%')))
             """)
     Page<Payment> findSocietyPayments(
