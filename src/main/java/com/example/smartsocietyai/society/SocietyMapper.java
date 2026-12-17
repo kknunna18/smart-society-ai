@@ -13,6 +13,11 @@ public interface SocietyMapper {
 
     SocietyResponse toSocietyResponse(Society society);
 
+    @Mapping(target = "id", ignore = true)
     @Mapping(target = "apartments", ignore = true)
+    @Mapping(target = "createdAt", ignore = true)
+    @Mapping(target = "updatedAt", ignore = true)
+    @Mapping(target = "active", ignore = true)
+    @Mapping(target = "deletedAt", ignore = true)
     void toSocietyEntity(SocietyRequest societyRequest, @MappingTarget Society society);
 }
