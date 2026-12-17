@@ -23,9 +23,9 @@ public class AIController {
     @PostMapping("/chat")
     public ChatResponse chat(@Valid @RequestBody ChatRequest request, HttpServletRequest httpRequest) {
         String authorization = httpRequest.getHeader("Authorization");
-        if (authorization == null || !authorization.startsWith("Bearer ") || authorization.length() <= 7)
+        if (authorization == null || !authorization.startsWith("Bearer ") || authorization.length() <= 7) {
             throw new AccessDeniedException("Valid authentication is required.");
-
+        }
         String conversationId = request.conversationId();
         if (conversationId == null || conversationId.isBlank()) conversationId = UUID.randomUUID().toString();
 
