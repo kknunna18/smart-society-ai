@@ -107,10 +107,10 @@ public class PendingPaymentService {
     }
 
     @Transactional(noRollbackFor = PaymentConfirmationExpiredException.class)
-    public PaymentResponse confirmPayment(UUID actionId, String conversationId) {
+    public PaymentResponse confirmPayment(UUID actionId, String conversationId, Long societyId) {
         Long userId = currentUserService.getCurrentUserId();
         PendingPaymentAction action = pendingRepository
-                .findForConfirmation(actionId, userId, conversationId)
+                .findForConfirmation(actionId, userId, conversationId, societyId)
                 .orElseThrow(() -> new AccessDeniedException(
                         "Pending payment action not found or access denied."));
 
