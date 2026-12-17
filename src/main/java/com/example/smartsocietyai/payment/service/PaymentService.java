@@ -107,7 +107,7 @@ public class PaymentService {
                 userId, societyId, SocietyRoles.MANAGEMENT);
         return paymentRepository.findSocietyPayments(
                 societyId, status, apartmentId, fromDate, toDate,
-                search == null || search.isBlank() ? null : search.trim(), pageable)
+                search == null || search.isBlank() ? "" : search.trim(), pageable)
                 .map(this::toResponse);
     }
 
