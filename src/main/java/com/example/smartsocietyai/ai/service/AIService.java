@@ -1,7 +1,7 @@
-
 package com.example.smartsocietyai.ai.service;
 
 import com.example.smartsocietyai.ai.context.ConversationContext;
+import com.example.smartsocietyai.ai.context.SelectedSocietyContext;
 import com.example.smartsocietyai.ai.dto.ChatRequest;
 import com.example.smartsocietyai.common.security.CurrentUserService;
 import lombok.RequiredArgsConstructor;
@@ -26,83 +26,61 @@ public class AIService {
     private final CurrentUserService currentUserService;
 
     public String chat(ChatRequest request, String authorizationHeader) {
-
         Long userId = currentUserService.getCurrentUserId();
+        String publicConversationId = request.conversationId() == null
+                || request.conversationId().isBlank()
+                ? UUID.randomUUID().toString() : request.conversationId();
+        String memoryConversationId = userId + ":" + request.societyId() + ":" + publicConversationId;
 
-        String publicConversationId =
-                request.conversationId() == null
-                        || request.conversationId().isBlank()
-                        ? UUID.randomUUID().toString()
-                        : request.conversationId();
-
-        String memoryConversationId =
-                userId + ":" + publicConversationId;
-
-        if (authorizationHeader == null
-                || !authorizationHeader.startsWith("Bearer ")) {
-            throw new IllegalArgumentException(
-                    "Valid authentication is required.");
+        if (authorizationHeader == null || !authorizationHeader.startsWith("Bearer ")) {
+            throw new IllegalArgumentException("Valid authentication is required.");
         }
 
         try {
             ConversationContext.set(publicConversationId);
+            // The selected society comes only from the API request already validated by AIController.
+            // It is never accepted as an LLM-generated tool argument.
+            SelectedSocietyContext.set(request.societyId());
 
-            List<Message> history =
-                    chatMemory.get(memoryConversationId);
-
-            log.debug(
-                    "Chat history loaded. UserId: {}, MessageCount: {}",
-                    userId,
-                    history.size()
-            );
+            List<Message> history = chatMemory.get(memoryConversationId);
+            log.debug("Chat history loaded. UserId: {}, SocietyId: {}, MessageCount: {}",
+                    userId, request.societyId(), history.size());
 
             String answer = chatClient.prompt()
                     .system("""
                             You are Smart Society AI Assistant.
 
-                            Remember information provided in previous messages
-                            in the same user's conversation.
+                            The active society is fixed by the authenticated application request.
+                            Never ask the user for a society ID and never select, infer, or change
+                            the active society. All society, apartment, resident, and payment
+                            operations must remain inside the active society selected in the
+                            application. Tools obtain society scope from trusted application
+                            context; do not provide a society ID to tools.
 
-                            For payment creation:
-                            1. Collect apartment number and society ID.
-                            2. Collect payment amount.
-                            3. Collect description.
-                            4. Collect due date and billing period (YYYY-MM).
-                            5. Summarize all details.
-                            6. Ask for explicit confirmation.
-                            7. Never claim a payment was created before the
-                               authenticated confirmation endpoint succeeds.
+                            Remember information provided in previous messages in the same
+                            user's conversation.
+
+                            For payment preparation:
+                            1. Collect apartment number, amount, and description.
+                            2. Collect due date and billing period (YYYY-MM).
+                            3. Summarize all details and ask for explicit confirmation.
+                            4. Never claim a payment was created before the authenticated
+                               confirmation endpoint succeeds.
                             """)
                     .user(request.message())
-
-                    // Forward the authenticated user's JWT to MCP.
-                    .toolContext(Map.of(
-                            "authorization", authorizationHeader
-                    ))
-
-                    .advisors(advisor -> advisor.param(
-                            ChatMemory.CONVERSATION_ID,
-                            memoryConversationId
-                    ))
-                    .options(OpenAiChatOptions.builder()
-                            .reasoningEffort("none")
-                            .build())
+                    .toolContext(Map.of("authorization", authorizationHeader))
+                    .advisors(advisor -> advisor.param(ChatMemory.CONVERSATION_ID, memoryConversationId))
+                    .options(OpenAiChatOptions.builder().reasoningEffort("none").build())
                     .call()
                     .content();
 
-            List<Message> updatedHistory =
-                    chatMemory.get(memoryConversationId);
-
-            log.debug(
-                    "Chat response generated. UserId: {}, MessageCount: {}",
-                    userId,
-                    updatedHistory.size()
-            );
-
+            List<Message> updatedHistory = chatMemory.get(memoryConversationId);
+            log.debug("Chat response generated. UserId: {}, SocietyId: {}, MessageCount: {}",
+                    userId, request.societyId(), updatedHistory.size());
             return answer;
-
         } finally {
             ConversationContext.clear();
+            SelectedSocietyContext.clear();
         }
     }
 }
