@@ -38,12 +38,14 @@ public interface PendingPaymentActionRepository
             JOIN FETCH a.society s
             WHERE p.userId = :userId
               AND p.conversationId = :conversationId
+              AND s.id = :societyId
               AND p.status = :status
             ORDER BY p.createdAt DESC
             """)
     List<PendingPaymentAction> findPendingForConversation(
             @Param("userId") Long userId,
             @Param("conversationId") String conversationId,
+            @Param("societyId") Long societyId,
             @Param("status") PendingPaymentStatus status
     );
 
