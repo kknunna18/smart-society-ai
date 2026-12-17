@@ -11,6 +11,7 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
+import java.time.LocalDateTime;
 
 @Service
 @RequiredArgsConstructor
@@ -36,6 +37,12 @@ public class AiConversationService {
  }
 
  @Transactional
+ public void validateSocietyAccess(Long societyId) {
+  Long uid = currentUser.getCurrentUserId();
+  authorize(uid, societyId);
+ }
+
+ @Transactional
  public void recordExchange(String id, Long societyId, String userText, String answer) {
   Long uid = currentUser.getCurrentUserId(); authorize(uid, societyId);
   AiConversation c = conversations.findByPublicIdAndUserIdAndSocietyId(id, uid, societyId).orElseGet(() -> {
@@ -43,6 +50,7 @@ public class AiConversationService {
    n.setSocietyId(societyId); n.setTitle(title(userText)); return conversations.save(n);
   });
   save(c, "user", userText); save(c, "assistant", answer == null ? "" : answer);
+  c.setUpdatedAt(LocalDateTime.now());
   conversations.save(c);
  }
 
