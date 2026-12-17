@@ -44,9 +44,6 @@ public class AiConversationService {
   });
   save(c, "user", userText); save(c, "assistant", answer == null ? "" : answer);
   conversations.save(c);
-  List<Long> retained = conversations.findTop10ByUserIdAndSocietyIdOrderByUpdatedAtDesc(uid, societyId)
-   .stream().map(AiConversation::getId).toList();
-  if (!retained.isEmpty()) conversations.deleteByUserIdAndSocietyIdAndIdNotIn(uid, societyId, retained);
  }
 
  @Transactional
