@@ -15,6 +15,8 @@ public record PaymentResponse(
         String description,
         PaymentStatus status,
         LocalDate dueDate,
-        LocalDateTime paidAt
+        LocalDateTime paidAt,
+        LocalDateTime createdAt,
+        String billingPeriod
 ) {
 }

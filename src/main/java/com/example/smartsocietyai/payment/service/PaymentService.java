@@ -7,6 +7,7 @@ import com.example.smartsocietyai.payment.entity.Payment;
 import com.example.smartsocietyai.payment.repository.PaymentRepository;
 import com.example.smartsocietyai.payment.request.PaymentRequest;
 import com.example.smartsocietyai.payment.response.PaymentResponse;
+import com.example.smartsocietyai.payment.response.PaymentCollectionReportResponse;
 import com.example.smartsocietyai.payment.util.PaymentStatus;
 import com.example.smartsocietyai.resident.repository.ResidentRepository;
 import com.example.smartsocietyai.society.service.SocietyAuthorizationService;
@@ -21,6 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.math.RoundingMode;
 import java.util.List;
 
 @Service
@@ -90,6 +92,57 @@ public class PaymentService {
 
         return paymentRepository.findByApartment_Id(apartmentId, pageable)
                 .map(this::toResponse);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<PaymentResponse> getSocietyPayments(
+            Long societyId, PaymentStatus status, Long apartmentId,
+            LocalDate fromDate, LocalDate toDate, String search, Pageable pageable) {
+        validateSocietyId(societyId);
+        if (fromDate != null && toDate != null && fromDate.isAfter(toDate)) {
+            throw new IllegalArgumentException("From date cannot be after to date.");
+        }
+        Long userId = currentUserService.getCurrentUserId();
+        societyAuthorizationService.validateSocietyAccess(
+                userId, societyId, SocietyRoles.MANAGEMENT);
+        return paymentRepository.findSocietyPayments(
+                societyId, status, apartmentId, fromDate, toDate,
+                search == null || search.isBlank() ? "" : search.trim(), pageable)
+                .map(this::toResponse);
+    }
+
+    @Transactional(readOnly = true)
+    public PaymentCollectionReportResponse getSocietyPaymentReport(
+            Long societyId, LocalDate fromDate, LocalDate toDate) {
+        validateSocietyId(societyId);
+        if (fromDate != null && toDate != null && fromDate.isAfter(toDate)) {
+            throw new IllegalArgumentException("From date cannot be after to date.");
+        }
+        Long userId = currentUserService.getCurrentUserId();
+        societyAuthorizationService.validateSocietyAccess(
+                userId, societyId, SocietyRoles.MANAGEMENT);
+
+        Object[] row = paymentRepository.getSocietyPaymentSummary(societyId, fromDate, toDate)
+                .stream()
+                .findFirst()
+                .orElseThrow(() -> new IllegalStateException(
+                        "Society payment summary could not be calculated."));
+        BigDecimal billed = (BigDecimal) row[0];
+        BigDecimal collected = (BigDecimal) row[1];
+        BigDecimal outstanding = (BigDecimal) row[2];
+        BigDecimal overdue = (BigDecimal) row[3];
+        long count = ((Number) row[4]).longValue();
+        long paid = ((Number) row[5]).longValue();
+        long pending = ((Number) row[6]).longValue();
+        long overdueCount = ((Number) row[7]).longValue();
+        BigDecimal rate = billed.compareTo(BigDecimal.ZERO) == 0
+                ? BigDecimal.ZERO
+                : collected.multiply(BigDecimal.valueOf(100))
+                    .divide(billed, 2, RoundingMode.HALF_UP);
+
+        return new PaymentCollectionReportResponse(
+                billed, collected, outstanding, overdue,
+                count, paid, pending, overdueCount, rate);
     }
 
     @Transactional
@@ -195,6 +248,7 @@ public class PaymentService {
                 payment.getId(), apartment.getId(), apartment.getApartmentNumber(),
                 apartment.getSociety().getName(), payment.getAmount(),
                 payment.getDescription(), payment.getStatus(),
-                payment.getDueDate(), payment.getPaidAt());
+                payment.getDueDate(), payment.getPaidAt(),
+                payment.getCreatedAt(), payment.getBillingPeriod());
     }
 }
