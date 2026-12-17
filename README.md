@@ -1,6 +1,7 @@
 # Smart Society AI Assistant
 
-Day 1 starter project: a single Spring Boot application with PostgreSQL, Spring Data JPA, and CRUD-style create/list APIs for societies, apartments, and residents.
+Day 1 starter project: a single Spring Boot application with PostgreSQL, Spring Data JPA, and CRUD-style create/list
+APIs for societies, apartments, and residents.
 
 ## Requirements
 
@@ -100,7 +101,8 @@ GET http://localhost:8080/actuator/health
 
 `GET /api/apartments/1/residents`
 
-Create the society first, then an apartment using the returned society ID, then a resident using the returned apartment ID.
+Create the society first, then an apartment using the returned society ID, then a resident using the returned apartment
+ID.
 
 ## 5. Database configuration
 
@@ -120,7 +122,8 @@ DB_USERNAME=society_user
 DB_PASSWORD=society_dev_password
 ```
 
-Hibernate schema generation is set to `update` for this learning project. For production, use Flyway migrations and set `ddl-auto: validate`.
+Hibernate schema generation is set to `update` for this learning project. For production, use Flyway migrations and set
+`ddl-auto: validate`.
 
 ## Notes
 

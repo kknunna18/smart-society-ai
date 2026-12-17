@@ -16,4 +16,5 @@ public record PaymentResponse(
         PaymentStatus status,
         LocalDate dueDate,
         LocalDateTime paidAt
-) {}
+) {
+}

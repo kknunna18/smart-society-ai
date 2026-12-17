@@ -1,6 +1,7 @@
 package com.example.smartsocietyai.resident.entity;
 
 import com.example.smartsocietyai.apartment.entity.Apartment;
+import com.example.smartsocietyai.auth.entity.UserAccount;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -43,16 +44,22 @@ public class Resident {
 
     private LocalDateTime deletedAt;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "user_id")
+    private UserAccount user;
+
+
     protected Resident() {
     }
 
     public Resident(String firstName, String lastName, String email,
-                    String phone, Apartment apartment) {
+                    String phone, Apartment apartment,UserAccount user) {
         this.firstName = firstName;
         this.lastName = lastName;
         this.email = email;
         this.phone = phone;
         this.apartment = apartment;
+        this.user=user;
     }
 
 }

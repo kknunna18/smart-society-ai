@@ -1,5 +1,5 @@
-package com.example.smartsocietyai.auth.service;
 
+package com.example.smartsocietyai.auth.service;
 
 import com.example.smartsocietyai.security.CustomUserDetailsService;
 import jakarta.servlet.FilterChain;
@@ -48,22 +48,40 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             if (SecurityContextHolder.getContext()
                     .getAuthentication() == null) {
 
+                // 1. Validate JWT signature, subject and expiration.
+                if (!jwtService.isTokenValid(token, email)) {
+                    SecurityContextHolder.clearContext();
+                    filterChain.doFilter(request, response);
+                    return;
+                }
+
+                // 2. Load current user details from database.
                 var user = userDetailsService.loadUserByUsername(email);
 
-                if (jwtService.isTokenValid(token, email)) {
-                    var authentication =
-                            new UsernamePasswordAuthenticationToken(
-                                    user,
-                                    null,
-                                    user.getAuthorities());
+                // 3. Validate current account status.
+                if (!user.isEnabled()
+                        || !user.isAccountNonLocked()
+                        || !user.isAccountNonExpired()
+                        || !user.isCredentialsNonExpired()) {
 
-                    authentication.setDetails(
-                            new WebAuthenticationDetailsSource()
-                                    .buildDetails(request));
-
-                    SecurityContextHolder.getContext()
-                            .setAuthentication(authentication);
+                    SecurityContextHolder.clearContext();
+                    filterChain.doFilter(request, response);
+                    return;
                 }
+
+                // 4. Create authentication only after validation.
+                var authentication =
+                        new UsernamePasswordAuthenticationToken(
+                                user,
+                                null,
+                                user.getAuthorities());
+
+                authentication.setDetails(
+                        new WebAuthenticationDetailsSource()
+                                .buildDetails(request));
+
+                SecurityContextHolder.getContext()
+                        .setAuthentication(authentication);
             }
 
         } catch (RuntimeException exception) {
