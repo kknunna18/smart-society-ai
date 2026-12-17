@@ -122,7 +122,11 @@ public class PaymentService {
         societyAuthorizationService.validateSocietyAccess(
                 userId, societyId, SocietyRoles.MANAGEMENT);
 
-        Object[] row = paymentRepository.getSocietyPaymentSummary(societyId, fromDate, toDate);
+        Object[] row = paymentRepository.getSocietyPaymentSummary(societyId, fromDate, toDate)
+                .stream()
+                .findFirst()
+                .orElseThrow(() -> new IllegalStateException(
+                        "Society payment summary could not be calculated."));
         BigDecimal billed = (BigDecimal) row[0];
         BigDecimal collected = (BigDecimal) row[1];
         BigDecimal outstanding = (BigDecimal) row[2];
