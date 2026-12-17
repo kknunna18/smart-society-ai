@@ -36,14 +36,7 @@ public class AIController {
             conversationId = UUID.randomUUID().toString();
         }
 
-        String answer = aiService.chat(
-                new ChatRequest(
-                        conversationId,
-                        request.societyId(),
-                        request.message()
-                ),
-                authorization
-        );
+        String answer = aiService.chat(new ChatRequest(conversationId, request.societyId(), request.message()), authorization);
         var pendingAction = pendingPaymentService.findAwaitingConfirmation(conversationId);
         return new ChatResponse(conversationId, answer, pendingAction);
     }
