@@ -24,7 +24,10 @@ public class AiConversationMessage {
     @Column(nullable = false, length = 12)
     private String role;
 
-    @Column(nullable = false, columnDefinition = "text")
+    // Portable large-text mapping: CLOB on Oracle and the dialect-specific
+    // large-text representation on PostgreSQL.
+    @Lob
+    @Column(nullable = false)
     private String content;
 
     @Column(name = "created_at", nullable = false, updatable = false)
