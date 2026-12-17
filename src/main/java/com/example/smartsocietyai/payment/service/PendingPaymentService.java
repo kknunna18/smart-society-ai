@@ -82,14 +82,14 @@ public class PendingPaymentService {
      * The UUID is delivered to the authenticated UI as data, not embedded in AI prose.
      */
     @Transactional(readOnly = true)
-    public PendingPaymentActionSummary findAwaitingConfirmation(String conversationId) {
+    public PendingPaymentActionSummary findAwaitingConfirmation(String conversationId, Long societyId) {
         Long userId = currentUserService.getCurrentUserId();
-        if (conversationId == null || conversationId.isBlank()) {
+        if (conversationId == null || conversationId.isBlank() || societyId == null || societyId <= 0) {
             return null;
         }
 
         return pendingRepository.findPendingForConversation(
-                        userId, conversationId, PendingPaymentStatus.AWAITING_CONFIRMATION)
+                        userId, conversationId, societyId, PendingPaymentStatus.AWAITING_CONFIRMATION)
                 .stream()
                 .findFirst()
                 .map(action -> new PendingPaymentActionSummary(
