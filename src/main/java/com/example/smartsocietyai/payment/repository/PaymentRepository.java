@@ -63,6 +63,7 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
             WHERE s.id = :societyId
               AND s.active = true
               AND a.active = true
+              AND p.status <> com.example.smartsocietyai.payment.util.PaymentStatus.CANCELLED
               AND (:fromDate IS NULL OR p.dueDate >= :fromDate)
               AND (:toDate IS NULL OR p.dueDate <= :toDate)
             """)
