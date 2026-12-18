@@ -59,7 +59,7 @@ class JwtServiceTest {
                 .issuedAt(new Date(System.currentTimeMillis() - 1_000))
                 .signWith(KEY).compact();
 
-        assertThrows(RuntimeException.class, () -> service.isTokenValid(token, "resident@example.com"));
+        assertFalse(service.isTokenValid(token, "resident@example.com"));
     }
 
     @Test
