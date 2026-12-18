@@ -46,6 +46,11 @@ public class AgentPlanValidator {
         if (candidate.steps().isEmpty()) {
             return AgentPlanValidationResult.invalid("A tool-requiring request produced an empty plan.");
         }
+        if (classification.intent() == AgentIntent.MULTI_STEP_QUERY
+                && candidate.steps().size() < 2) {
+            return AgentPlanValidationResult.invalid(
+                    "A multi-step request must contain at least two steps.");
+        }
 
         String expectedSingleTool = switch (classification.intent()) {
             case GET_SOCIETY_DETAILS -> "getSocietyDetails";
