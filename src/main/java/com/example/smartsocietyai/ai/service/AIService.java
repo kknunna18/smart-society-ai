@@ -2,6 +2,10 @@ package com.example.smartsocietyai.ai.service;
 
 import com.example.smartsocietyai.ai.agent.intent.IntentClassification;
 import com.example.smartsocietyai.ai.agent.intent.IntentClassifier;
+import com.example.smartsocietyai.ai.agent.plan.AgentPlan;
+import com.example.smartsocietyai.ai.agent.plan.AgentPlanStep;
+import com.example.smartsocietyai.ai.agent.plan.AgentPlanValidationResult;
+import com.example.smartsocietyai.ai.agent.plan.AgentPlanner;
 import com.example.smartsocietyai.ai.context.ConversationContext;
 import com.example.smartsocietyai.ai.context.SelectedSocietyContext;
 import com.example.smartsocietyai.ai.dto.ChatRequest;
@@ -17,6 +21,7 @@ import org.springframework.stereotype.Service;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -27,6 +32,7 @@ public class AIService {
     private final ChatMemory chatMemory;
     private final CurrentUserService currentUserService;
     private final IntentClassifier intentClassifier;
+    private final AgentPlanner agentPlanner;
 
     public String chat(ChatRequest request, String authorizationHeader) {
         Long userId = currentUserService.getCurrentUserId();
@@ -55,6 +61,13 @@ public class AIService {
             log.debug("Request classified. UserId: {}, SocietyId: {}, Intent: {}, Confidence: {}",
                     userId, request.societyId(), classification.intent(), classification.confidence());
 
+            // Phase 2 creates and validates a plan only. It never invokes a business tool.
+            AgentPlanValidationResult planningResult = agentPlanner.plan(request.message(), classification);
+            log.debug("Agent planning completed. UserId: {}, SocietyId: {}, Valid: {}, StepCount: {}",
+                    userId, request.societyId(), planningResult.valid(),
+                    planningResult.plan().steps().size());
+
+            String planningContext = buildPlanningContext(planningResult);
             String systemPrompt = """
                     You are Smart Society AI Assistant.
 
@@ -79,12 +92,19 @@ public class AIService {
                     Intent: %s
                     Confidence: %s
                     Requires clarification: %s
-                    It is not an authorization decision. Follow the user's actual request,
-                    ask clarifying questions when needed, and use only the registered tools.
+
+                    The following task plan is also advisory metadata, not an execution
+                    result or authorization decision. Use only tools actually registered
+                    with this assistant. Never invent tool names or claim a planned step
+                    has executed. Backend authorization, selected-society context and
+                    business validation remain authoritative.
+
+                    %s
                     """.formatted(
                     classification.intent(),
                     classification.confidence(),
-                    classification.requiresClarification()
+                    classification.requiresClarification(),
+                    planningContext
             );
 
             String answer = chatClient.prompt()
@@ -104,5 +124,46 @@ public class AIService {
             ConversationContext.clear();
             SelectedSocietyContext.clear();
         }
+    }
+
+    private String buildPlanningContext(AgentPlanValidationResult result) {
+        if (result == null || !result.valid()) {
+            return "Task planning status: UNAVAILABLE. Continue the existing assistant flow; "
+                    + "do not assume that a plan exists. Reason: "
+                    + (result == null ? "No planning result." : safeText(result.reason()));
+        }
+
+        AgentPlan plan = result.plan();
+        if (plan.requiresClarification()) {
+            return "Task planning status: CLARIFICATION_REQUIRED. Ask the user this question "
+                    + "before attempting the planned operation: "
+                    + safeText(plan.clarificationQuestion());
+        }
+        if (plan.steps().isEmpty()) {
+            return "Task planning status: NO_PLAN_REQUIRED.";
+        }
+
+        String steps = plan.steps().stream()
+                .map(this::formatStep)
+                .collect(Collectors.joining("\n"));
+        return "Task planning status: VALIDATED_PROPOSAL (not executed).\n"
+                + "Goal: " + safeText(plan.goal()) + "\n"
+                + "Proposed steps:\n" + steps;
+    }
+
+    private String formatStep(AgentPlanStep step) {
+        String dependencies = step.dependsOn().isEmpty()
+                ? "none" : String.join(", ", step.dependsOn());
+        return "- " + safeText(step.id()) + ": tool=" + safeText(step.toolName())
+                + "; purpose=" + safeText(step.description())
+                + "; dependsOn=" + dependencies;
+    }
+
+    private String safeText(String value) {
+        if (value == null) {
+            return "";
+        }
+        String normalized = value.replaceAll("[\\r\\n\\t]", " ").trim();
+        return normalized.length() > 300 ? normalized.substring(0, 300) : normalized;
     }
 }
