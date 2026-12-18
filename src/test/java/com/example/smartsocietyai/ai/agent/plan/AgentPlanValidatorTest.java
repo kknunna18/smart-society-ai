@@ -28,6 +28,17 @@ class AgentPlanValidatorTest {
     }
 
     @Test
+    void shouldRejectMultiStepIntentWithOnlyOneStep() {
+        IntentClassification classification =
+                new IntentClassification(AgentIntent.MULTI_STEP_QUERY, 0.9, true, false);
+        AgentPlan plan = new AgentPlan("Get society overview", List.of(
+                step("residents", "getResidentCount")
+        ), false, "");
+
+        assertFalse(validator.validate(plan, classification).valid());
+    }
+
+    @Test
     void shouldRejectUnknownTool() {
         IntentClassification classification =
                 new IntentClassification(AgentIntent.MULTI_STEP_QUERY, 0.9, true, false);
