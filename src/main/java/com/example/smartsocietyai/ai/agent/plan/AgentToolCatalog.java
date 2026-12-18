@@ -24,7 +24,7 @@ public final class AgentToolCatalog {
     }
 
     public static boolean contains(String toolName) {
-        return TOOLS.containsKey(toolName);
+        return toolName != null && TOOLS.containsKey(toolName);
     }
 
     public static Set<String> toolNames() {
