@@ -47,17 +47,25 @@ public class AgentPlanValidator {
             return AgentPlanValidationResult.invalid("A tool-requiring request produced an empty plan.");
         }
 
-        if (classification.intent() != AgentIntent.PREPARE_MAINTENANCE_PAYMENT
+        String expectedSingleTool = switch (classification.intent()) {
+            case GET_SOCIETY_DETAILS -> "getSocietyDetails";
+            case GET_RESIDENT_COUNT -> "getResidentCount";
+            case GET_PENDING_PAYMENT_COUNT -> "getPendingPaymentCount";
+            case PREPARE_MAINTENANCE_PAYMENT -> "prepareMaintenancePayment";
+            default -> null;
+        };
+        if (expectedSingleTool != null
+                && (candidate.steps().size() != 1
+                || candidate.steps().getFirst() == null
+                || !expectedSingleTool.equals(candidate.steps().getFirst().toolName()))) {
+            return AgentPlanValidationResult.invalid(
+                    "The plan does not match the classified single-operation intent.");
+        }
+        if (classification.intent() == AgentIntent.MULTI_STEP_QUERY
                 && candidate.steps().stream()
                 .anyMatch(step -> step != null && "prepareMaintenancePayment".equals(step.toolName()))) {
             return AgentPlanValidationResult.invalid(
-                    "Payment preparation is not permitted for this classified intent.");
-        }
-        if (classification.intent() == AgentIntent.PREPARE_MAINTENANCE_PAYMENT
-                && (candidate.steps().size() != 1
-                || !"prepareMaintenancePayment".equals(candidate.steps().getFirst().toolName()))) {
-            return AgentPlanValidationResult.invalid(
-                    "Payment preparation plans must contain only the preparation step.");
+                    "Payment preparation cannot be mixed into a multi-step read plan.");
         }
 
         Set<String> seenIds = new HashSet<>();
