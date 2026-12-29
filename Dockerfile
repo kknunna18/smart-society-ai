@@ -1,21 +1,30 @@
-
-# Build stage
+# Build the Spring Boot application with the repository's Gradle wrapper.
 FROM gradle:8.14-jdk21 AS build
+WORKDIR /workspace
 
-WORKDIR /app
+COPY gradle ./gradle
+COPY gradlew build.gradle settings.gradle ./
+RUN chmod +x ./gradlew
 
-COPY build.gradle settings.gradle ./
 COPY src ./src
+RUN ./gradlew --no-daemon clean bootJar
+RUN set -eux; \
+    JAR="$(find build/libs -maxdepth 1 -type f -name '*.jar' ! -name '*-plain.jar' | head -n 1)"; \
+    test -n "$JAR"; \
+    cp "$JAR" /workspace/app.jar
 
-RUN gradle clean bootJar --no-daemon
-
-# Runtime stage
+# Small Java 21 runtime image.
 FROM eclipse-temurin:21-jre
-
 WORKDIR /app
 
-COPY --from=build /app/build/libs/*.jar app.jar
+RUN groupadd --system --gid 10001 app \
+    && useradd --system --uid 10001 --gid app --home-dir /app app
 
+COPY --from=build --chown=10001:10001 /workspace/app.jar /app/app.jar
+
+USER 10001:10001
 EXPOSE 8080
 
-ENTRYPOINT ["java", "-jar", "app.jar"]
+# Configure DB_URL, DB_USERNAME, DB_PASSWORD, OPENAI_API_KEY, JWT_SECRET,
+# JWT_EXPIRATION_MS, MCP_SERVER_URL and SERVER_PORT at runtime.
+ENTRYPOINT ["java", "-jar", "/app/app.jar"]
