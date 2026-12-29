@@ -1,8 +1,8 @@
-
 package com.example.smartsocietyai.common.exception;
 
 import com.example.smartsocietyai.payment.exception.PaymentConfirmationExpiredException;
 import jakarta.persistence.OptimisticLockException;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -17,6 +17,7 @@ import java.time.LocalDateTime;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+@Slf4j
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
@@ -136,8 +137,11 @@ public class GlobalExceptionHandler {
     public ResponseEntity<Map<String, Object>> handleGeneral(
             Exception exception) {
 
-        // Log the exception using your configured logger.
-        // Do not expose exception details to API clients.
+        log.error(
+                "Unexpected application exception. Type: {}",
+                exception.getClass().getName(),
+                exception
+        );
 
         return buildResponse(
                 HttpStatus.INTERNAL_SERVER_ERROR,
