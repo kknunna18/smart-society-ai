@@ -1,7 +1,6 @@
 package com.example.smartsocietyai.ai.config;
 
 import com.example.smartsocietyai.ai.tools.SocietyAiTools;
-import com.example.smartsocietyai.resident.ai.ResidentRegistrationAiTools;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.client.advisor.MessageChatMemoryAdvisor;
 import org.springframework.ai.chat.memory.ChatMemory;
@@ -17,10 +16,9 @@ public class AIConfig {
         return MessageWindowChatMemory.builder().chatMemoryRepository(repository).maxMessages(20).build();
     }
     @Bean public ChatClient chatClient(ChatClient.Builder builder, ChatMemory chatMemory,
-            SocietyAiTools societyAiTools, ResidentRegistrationAiTools residentRegistrationAiTools,
-            SyncMcpToolCallbackProvider mcpTools) {
+            SocietyAiTools societyAiTools, SyncMcpToolCallbackProvider mcpTools) {
         return builder.defaultAdvisors(MessageChatMemoryAdvisor.builder(chatMemory).build())
-                .defaultTools(societyAiTools, residentRegistrationAiTools)
+                .defaultTools(societyAiTools)
                 .defaultToolCallbacks(mcpTools).build();
     }
 }
