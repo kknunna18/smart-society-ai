@@ -39,10 +39,10 @@ public class RealtimeVoiceController {
     @Value("${OPENAI_API_KEY:}")
     private String openAiApiKey;
 
-    @Value("${app.openai.realtime-model:gpt-realtime-2.1}")
+    @Value("${OPENAI_REALTIME_MODEL:gpt-realtime-2.1-mini}")
     private String realtimeModel;
 
-    @Value("${app.openai.realtime-voice:marin}")
+    @Value("${OPENAI_REALTIME_VOICE:marin}")
     private String voice;
 
     @PostMapping("/session")
