@@ -18,33 +18,33 @@ import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.LocalDateTime;
 import java.util.Locale;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 
 @RestController
 @RequestMapping("/api/ai/resident-registrations")
 @RequiredArgsConstructor
 public class ResidentRegistrationController {
+
+    private static final long DRAFT_TTL_HOURS = 24;
+
     private final ApartmentRepository apartments;
     private final ResidentService residents;
     private final SocietyAuthorizationService authorization;
     private final CurrentUserService currentUser;
     private final UserAccountRepository accounts;
-
-    private static final ConcurrentHashMap<String, Entry> DRAFTS = new ConcurrentHashMap<>();
-    private static final long TTL = 10 * 60 * 1000L;
+    private final ResidentRegistrationDraftRepository drafts;
 
     @PostMapping("/draft")
     @ResponseStatus(HttpStatus.CREATED)
+    @Transactional
     public DraftResponse prepare(@Valid @RequestBody DraftRequest request) {
         Long userId = currentUser.getCurrentUserId();
         Long societyId = request.societyId();
-
-        // The society ID is supplied from the authenticated chat's selected scope.
-        // Never rely on an LLM-provided value without checking the user's access.
         authorization.validateSocietyAccess(userId, societyId, SocietyRoles.MANAGEMENT);
 
         String email = request.accountEmail().trim().toLowerCase(Locale.ROOT);
@@ -54,40 +54,65 @@ public class ResidentRegistrationController {
 
         Apartment apartment = apartments.findAccessibleApartment(
                         userId, request.apartmentNumber().trim(), societyId)
-                .orElseThrow(() -> new IllegalArgumentException("Apartment not found in the selected society."));
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "Apartment not found in the selected society."));
 
-        String reference = UUID.randomUUID().toString();
-        DRAFTS.put(reference, new Entry(new Draft(
-                request.firstName().trim(), request.lastName().trim(), email,
-                request.phone(), apartment.getId(), societyId, userId), System.currentTimeMillis()));
+        LocalDateTime now = LocalDateTime.now();
+        ResidentRegistrationDraftEntity draft = new ResidentRegistrationDraftEntity();
+        draft.setId(UUID.randomUUID().toString());
+        draft.setUserId(userId);
+        draft.setSocietyId(societyId);
+        draft.setApartmentId(apartment.getId());
+        draft.setFirstName(request.firstName().trim());
+        draft.setLastName(request.lastName().trim());
+        draft.setAccountEmail(email);
+        draft.setPhone(request.phone() == null || request.phone().isBlank()
+                ? null : request.phone().trim());
+        draft.setCreatedAt(now);
+        draft.setExpiresAt(now.plusHours(DRAFT_TTL_HOURS));
+        drafts.save(draft);
 
-        return new DraftResponse(reference, request.firstName().trim(), request.lastName().trim(),
-                apartment.getApartmentNumber(), email, request.phone(), "AWAITING_CONFIRMATION");
+        return new DraftResponse(draft.getId(), draft.getFirstName(), draft.getLastName(),
+                apartment.getApartmentNumber(), draft.getAccountEmail(), draft.getPhone(),
+                "AWAITING_CONFIRMATION", draft.getExpiresAt());
     }
 
     @PostMapping("/{registrationId}/confirm")
+    @Transactional
     public ResidentResponse confirm(@PathVariable String registrationId) {
-        Entry entry = DRAFTS.get(registrationId);
-        if (entry == null || System.currentTimeMillis() - entry.createdAt() > TTL) {
-            DRAFTS.remove(registrationId);
-            throw new IllegalArgumentException("Registration draft expired. Please start again.");
-        }
-
-        Draft draft = entry.draft();
         Long userId = currentUser.getCurrentUserId();
-        if (!draft.userId().equals(userId)) {
+
+        // Lock and scope the draft to the authenticated user. The society ID is read
+        // from the persisted draft and authorization is checked again before creation.
+        ResidentRegistrationDraftEntity draft = drafts.findAll().stream()
+                .filter(item -> item.getId().equals(registrationId))
+                .findFirst()
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "Registration draft was not found. Please prepare a new registration."));
+
+        if (!draft.getUserId().equals(userId)) {
             throw new AccessDeniedException("Registration draft does not belong to the authenticated user.");
         }
 
-        authorization.validateSocietyAccess(userId, draft.societyId(), SocietyRoles.MANAGEMENT);
+        ResidentRegistrationDraftEntity lockedDraft = drafts.findForConfirmation(
+                        registrationId, userId, draft.getSocietyId())
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "Registration draft was already completed or is unavailable."));
 
-        // Remove only after ownership and authorization checks, so another user cannot invalidate a draft.
-        if (!DRAFTS.remove(registrationId, entry)) {
-            throw new IllegalArgumentException("Registration draft was already confirmed or expired.");
+        if (lockedDraft.getExpiresAt().isBefore(LocalDateTime.now())) {
+            drafts.delete(lockedDraft);
+            throw new IllegalArgumentException(
+                    "Registration draft expired. Please prepare a new registration.");
         }
 
-        return residents.createResident(draft.apartmentId(),
-                new ResidentRequest(draft.firstName(), draft.lastName(), draft.email(), draft.phone()));
+        authorization.validateSocietyAccess(userId, lockedDraft.getSocietyId(), SocietyRoles.MANAGEMENT);
+
+        ResidentResponse response = residents.createResident(lockedDraft.getApartmentId(),
+                new ResidentRequest(lockedDraft.getFirstName(), lockedDraft.getLastName(),
+                        lockedDraft.getAccountEmail(), lockedDraft.getPhone()));
+
+        drafts.delete(lockedDraft);
+        return response;
     }
 
     public record DraftRequest(
@@ -100,13 +125,7 @@ public class ResidentRegistrationController {
     }
 
     public record DraftResponse(String registrationId, String firstName, String lastName,
-                                String apartmentNumber, String accountEmail, String phone, String status) {
-    }
-
-    private record Draft(String firstName, String lastName, String email, String phone,
-                         Long apartmentId, Long societyId, Long userId) {
-    }
-
-    private record Entry(Draft draft, long createdAt) {
+                                String apartmentNumber, String accountEmail, String phone,
+                                String status, LocalDateTime expiresAt) {
     }
 }
