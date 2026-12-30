@@ -40,8 +40,15 @@ public class AIService {
             IntentClassification classification=intentClassifier.classify(request.message());
             AgentPlanValidationResult planningResult=agentPlanner.plan(request.message(),classification);
             String planningContext=buildPlanningContext(planningResult);
+            String conversationHistory=buildConversationHistory(history);
             String systemPrompt="""
                 You are Smart Society AI Assistant. Support natural typed messages and voice-transcribed requests.
+                Use the recent conversation history below as authoritative context for details already provided.
+                Do not ask again for a detail that is present and unambiguous in that history.
+                If the user supplies a correction, use the latest corrected value.
+                Recent conversation history:
+                %s
+
                 The active society is fixed by the authenticated application request. Its trusted selected society ID is %s.
                 Never ask for, infer, select or change a society ID. When a tool requires societyId, pass exactly this value.
                 All operations remain in this selected society.
@@ -60,7 +67,7 @@ public class AIService {
                 Confidence: %s
                 Requires clarification: %s
                 %s
-                """.formatted(request.societyId(),classification.intent(),classification.confidence(),classification.requiresClarification(),planningContext);
+                """.formatted(conversationHistory,request.societyId(),classification.intent(),classification.confidence(),classification.requiresClarification(),planningContext);
             String answer=chatClient.prompt().system(systemPrompt).user(request.message())
                     .toolContext(Map.of("authorization",authorizationHeader))
                     .advisors(a->a.param(ChatMemory.CONVERSATION_ID,memoryConversationId))
@@ -70,6 +77,17 @@ public class AIService {
             return answer;
         } finally {ConversationContext.clear();SelectedSocietyContext.clear();}
     }
+    private String buildConversationHistory(List<Message> history) {
+        if (history == null || history.isEmpty()) {
+            return "No earlier messages are available.";
+        }
+        int start = Math.max(0, history.size() - 12);
+        return history.subList(start, history.size()).stream()
+                .map(message -> safeText(String.valueOf(message.getMessageType()))
+                        + ": " + safeText(message.getText()))
+                .collect(Collectors.joining("\\n"));
+    }
+
     private String buildPlanningContext(AgentPlanValidationResult result) {
         if(result==null||!result.valid())return "Task planning unavailable; do not assume a plan exists.";
         AgentPlan plan=result.plan();
