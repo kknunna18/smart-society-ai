@@ -10,8 +10,8 @@ public final class AgentToolCatalog {
         "getResidentCount","Read active resident count.",
         "getPendingPaymentCount","Read pending maintenance payment count.",
         "prepareMaintenancePayment","Prepare a payment, without creating before confirmation.",
-        "prepareResidentRegistration","Validate and prepare resident details for review; does not create.",
-        "confirmResidentRegistration","Create a resident only after explicit confirmation."
+        "prepare_resident_registration","Validate and prepare resident details for review; does not create.",
+        "confirm_resident_registration","Create a resident only after explicit confirmation."
     );
     private AgentToolCatalog(){}
     public static boolean contains(String name){return name!=null&&TOOLS.containsKey(name);}
