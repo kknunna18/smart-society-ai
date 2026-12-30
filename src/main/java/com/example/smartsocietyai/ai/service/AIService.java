@@ -80,6 +80,9 @@ public class AIService {
 
                     Remember information provided in previous messages in the same
                     user's conversation.
+                    Respond in the language used by the user. Support multilingual input,
+                    natural language switching, and mixed-language requests. Preserve names,
+                    apartment identifiers, dates, amounts, and other entities exactly as supplied.
 
                     For payment preparation:
                     1. Collect apartment number, amount, and description.
