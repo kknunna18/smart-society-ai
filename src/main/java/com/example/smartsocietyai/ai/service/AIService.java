@@ -17,34 +17,22 @@ import org.springframework.ai.chat.memory.ChatMemory;
 import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.openai.OpenAiChatOptions;
 import org.springframework.stereotype.Service;
-
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
-@Service
-@RequiredArgsConstructor
-@Slf4j
+@Service @RequiredArgsConstructor @Slf4j
 public class AIService {
-
-    private final ChatClient chatClient;
-    private final ChatMemory chatMemory;
-    private final CurrentUserService currentUserService;
-    private final IntentClassifier intentClassifier;
+    private final ChatClient chatClient; private final ChatMemory chatMemory;
+    private final CurrentUserService currentUserService; private final IntentClassifier intentClassifier;
     private final AgentPlanner agentPlanner;
 
-    public String chat(ChatRequest request, String authorizationHeader) {
-        Long userId = currentUserService.getCurrentUserId();
-        String publicConversationId = request.conversationId() == null
-                || request.conversationId().isBlank()
-                ? UUID.randomUUID().toString() : request.conversationId();
-        String memoryConversationId = userId + ":" + request.societyId() + ":" + publicConversationId;
-
-        if (authorizationHeader == null || !authorizationHeader.startsWith("Bearer ")) {
-            throw new IllegalArgumentException("Valid authentication is required.");
-        }
-
+    public String chat(ChatRequest request,String authorizationHeader) {
+        Long userId=currentUserService.getCurrentUserId();
+        String publicConversationId=request.conversationId()==null||request.conversationId().isBlank()?UUID.randomUUID().toString():request.conversationId();
+        String memoryConversationId=userId+":"+request.societyId()+":"+publicConversationId;
+        if(authorizationHeader==null||!authorizationHeader.startsWith("Bearer "))throw new IllegalArgumentException("Valid authentication is required.");
         try {
             ConversationContext.set(publicConversationId);
             // The selected society comes only from the API request already validated by AIController.
@@ -123,50 +111,26 @@ public class AIService {
             log.debug("Chat response generated. UserId: {}, SocietyId: {}, MessageCount: {}",
                     userId, request.societyId(), updatedHistory.size());
             return answer;
-        } finally {
-            ConversationContext.clear();
-            SelectedSocietyContext.clear();
+        } finally {ConversationContext.clear();SelectedSocietyContext.clear();}
+    }
+    private String buildConversationHistory(List<Message> history) {
+        if (history == null || history.isEmpty()) {
+            return "No earlier messages are available.";
         }
+        int start = Math.max(0, history.size() - 12);
+        return history.subList(start, history.size()).stream()
+                .map(message -> safeText(String.valueOf(message.getMessageType()))
+                        + ": " + safeText(message.getText()))
+                .collect(Collectors.joining("\n"));
     }
 
     private String buildPlanningContext(AgentPlanValidationResult result) {
-        if (result == null || !result.valid()) {
-            return "Task planning status: UNAVAILABLE. Continue the existing assistant flow; "
-                    + "do not assume that a plan exists. Reason: "
-                    + (result == null ? "No planning result." : safeText(result.reason()));
-        }
-
-        AgentPlan plan = result.plan();
-        if (plan.requiresClarification()) {
-            return "Task planning status: CLARIFICATION_REQUIRED. Ask the user this question "
-                    + "before attempting the planned operation: "
-                    + safeText(plan.clarificationQuestion());
-        }
-        if (plan.steps().isEmpty()) {
-            return "Task planning status: NO_PLAN_REQUIRED.";
-        }
-
-        String steps = plan.steps().stream()
-                .map(this::formatStep)
-                .collect(Collectors.joining("\n"));
-        return "Task planning status: VALIDATED_PROPOSAL (not executed).\n"
-                + "Goal: " + safeText(plan.goal()) + "\n"
-                + "Proposed steps:\n" + steps;
+        if(result==null||!result.valid())return "Task planning unavailable; do not assume a plan exists.";
+        AgentPlan plan=result.plan();
+        if(plan.requiresClarification())return "Clarification required: "+safeText(plan.clarificationQuestion());
+        if(plan.steps().isEmpty())return "No plan required.";
+        return "Validated proposal (not executed): Goal: "+safeText(plan.goal())+"\n"+plan.steps().stream().map(this::formatStep).collect(Collectors.joining("\n"));
     }
-
-    private String formatStep(AgentPlanStep step) {
-        String dependencies = step.dependsOn().isEmpty()
-                ? "none" : String.join(", ", step.dependsOn());
-        return "- " + safeText(step.id()) + ": tool=" + safeText(step.toolName())
-                + "; purpose=" + safeText(step.description())
-                + "; dependsOn=" + dependencies;
-    }
-
-    private String safeText(String value) {
-        if (value == null) {
-            return "";
-        }
-        String normalized = value.replaceAll("[\\r\\n\\t]", " ").trim();
-        return normalized.length() > 300 ? normalized.substring(0, 300) : normalized;
-    }
+    private String formatStep(AgentPlanStep step){return "- "+safeText(step.id())+": "+safeText(step.toolName())+"; "+safeText(step.description())+"; dependencies="+String.join(",",step.dependsOn());}
+    private String safeText(String value){if(value==null)return "";String s=value.replaceAll("[\\r\\n\\t]"," ").trim();return s.length()>300?s.substring(0,300):s;}
 }

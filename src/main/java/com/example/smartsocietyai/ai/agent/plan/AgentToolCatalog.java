@@ -5,23 +5,21 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
- * Explicit allowlist of existing local SocietyAiTools methods.
- *
- * The planner may reference only these names. It cannot invent MCP methods,
- * endpoints, or arbitrary Java methods. The ChatClient remains responsible
- * for actual tool selection and the backend remains responsible for auth.
+ * Explicit allowlist of supported local and MCP tool names.
+ * This catalog is advisory; actual tool registration and backend authorization remain authoritative.
  */
 public final class AgentToolCatalog {
 
     private static final Map<String, String> TOOLS = Map.of(
-            "getSocietyDetails", "Read details of the authenticated, currently selected society.",
-            "getResidentCount", "Read the active resident count for the currently selected society.",
-            "getPendingPaymentCount", "Read the pending maintenance payment count for the currently selected society.",
-            "prepareMaintenancePayment", "Prepare (but do not create) a maintenance payment after required details are collected."
+            "getSocietyDetails", "Read details of the selected society.",
+            "getResidentCount", "Read active resident count for the selected society.",
+            "getPendingPaymentCount", "Read pending maintenance payment count.",
+            "prepareMaintenancePayment", "Prepare (but do not create) a maintenance payment.",
+            "prepare_resident_registration", "Validate and prepare resident details for review; does not create.",
+            "confirm_resident_registration", "Create a resident only after explicit user confirmation."
     );
 
-    private AgentToolCatalog() {
-    }
+    private AgentToolCatalog() {}
 
     public static boolean contains(String toolName) {
         return toolName != null && TOOLS.containsKey(toolName);

@@ -1,4 +1,3 @@
-
 package com.example.smartsocietyai.ai.config;
 
 import com.example.smartsocietyai.ai.tools.SocietyAiTools;
@@ -13,28 +12,13 @@ import org.springframework.context.annotation.Configuration;
 
 @Configuration
 public class AIConfig {
-
-    @Bean
-    public ChatMemory chatMemory(ChatMemoryRepository repository) {
-        return MessageWindowChatMemory.builder()
-                .chatMemoryRepository(repository)
-                .maxMessages(20)
-                .build();
+    @Bean public ChatMemory chatMemory(ChatMemoryRepository repository) {
+        return MessageWindowChatMemory.builder().chatMemoryRepository(repository).maxMessages(20).build();
     }
-
-    @Bean
-    public ChatClient chatClient(
-            ChatClient.Builder builder,
-            ChatMemory chatMemory,
-            SocietyAiTools societyAiTools,
-            SyncMcpToolCallbackProvider mcpTools) {
-
-        return builder
-                .defaultAdvisors(
-                        MessageChatMemoryAdvisor.builder(chatMemory).build()
-                )
+    @Bean public ChatClient chatClient(ChatClient.Builder builder, ChatMemory chatMemory,
+            SocietyAiTools societyAiTools, SyncMcpToolCallbackProvider mcpTools) {
+        return builder.defaultAdvisors(MessageChatMemoryAdvisor.builder(chatMemory).build())
                 .defaultTools(societyAiTools)
-                .defaultToolCallbacks(mcpTools)
-                .build();
+                .defaultToolCallbacks(mcpTools).build();
     }
 }
