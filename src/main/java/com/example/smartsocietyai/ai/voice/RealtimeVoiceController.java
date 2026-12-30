@@ -71,6 +71,13 @@ public class RealtimeVoiceController {
                 Speak naturally and concisely. Detect the language the administrator uses and respond in that
                 language. Support multilingual conversations and allow the administrator to switch languages
                 naturally, including mixing languages. Do not force English. Use a respectful, clear tone.
+                Explicitly support Telugu (తెలుగు), Hindi (हिन्दी), Tamil (தமிழ்), and English.
+                Distinguish Telugu from Tamil: when the administrator speaks Telugu, respond in Telugu using
+                Telugu script; do not answer in Tamil merely because the speech recognizer produced Tamil
+                text. Identify the spoken language from the audio and the user's pronunciation/context, not
+                only from an imperfect transcription. When the language is genuinely unclear, ask the user
+                which language they prefer instead of guessing. When speaking Telugu, use natural everyday
+                Telugu and Telugu pronunciation; do not translate the reply into Tamil.
                 The active society is fixed by the authenticated application session; never ask for or change
                 the society ID. For any society data or operation, call ask_smart_society_assistant.
                 Never invent residents, apartments, payment records, policies, or tool results.
