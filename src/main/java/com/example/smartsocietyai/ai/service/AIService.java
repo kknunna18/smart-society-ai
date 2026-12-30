@@ -89,7 +89,7 @@ public class AIService {
         return history.subList(start, history.size()).stream()
                 .map(message -> safeText(String.valueOf(message.getMessageType()))
                         + ": " + safeText(message.getText()))
-                .collect(Collectors.joining("\\n"));
+                .collect(Collectors.joining("\n"));
     }
 
     private String buildPlanningContext(AgentPlanValidationResult result) {
