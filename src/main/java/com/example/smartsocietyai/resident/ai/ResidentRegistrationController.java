@@ -98,7 +98,6 @@ public class ResidentRegistrationController {
                         "Registration draft was already completed or is unavailable."));
 
         if (lockedDraft.getExpiresAt().isBefore(LocalDateTime.now())) {
-            drafts.delete(lockedDraft);
             throw new IllegalArgumentException(
                     "Registration draft expired. Please prepare a new registration.");
         }
