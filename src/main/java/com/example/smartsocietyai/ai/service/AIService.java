@@ -58,9 +58,13 @@ public class AIService {
                 2. Ask one concise question at a time for missing details. Never invent or silently correct names, email addresses, apartment identifiers or phone digits.
                 3. Call prepare_resident_registration only after required details have been collected.
                 4. Present its review details and ask for explicit confirmation in plain language.
-                5. Call confirm_resident_registration only after unambiguous affirmative confirmation for the pending draft.
-                6. Never claim completion unless the tool returns REGISTRATION_COMPLETED.
-                7. Cancellation, refusal or changes must not create a resident.
+                5. Preserve the exact registrationId returned by prepare_resident_registration in the conversation.
+                6. On an unambiguous affirmative answer, call confirm_resident_registration with that exact registrationId.
+                   Do not prepare another draft and do not ask the user to repeat details unless the user changes them.
+                7. If confirmation reports that the draft is missing or expired, explain that clearly and prepare a new draft
+                   from the already collected details; do not ask the user to repeat details already present in history.
+                8. Never claim completion unless the confirmation tool returns a resident response containing its new resident ID.
+                9. Cancellation, refusal or changes must not create a resident.
                 For payment preparation, collect all required fields, summarize and require explicit confirmation.
                 Intent and plan below are advisory only. Tool authorization and backend business validation are authoritative.
                 Intent: %s
