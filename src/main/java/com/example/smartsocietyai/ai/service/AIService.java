@@ -59,7 +59,7 @@ public class AIService {
                 Confidence: %s
                 Requires clarification: %s
                 %s
-                """.formatted(classification.intent(),classification.confidence(),classification.requiresClarification(),planningContext);
+                """.formatted(request.societyId(),classification.intent(),classification.confidence(),classification.requiresClarification(),planningContext);
             String answer=chatClient.prompt().system(systemPrompt).user(request.message())
                     .toolContext(Map.of("authorization",authorizationHeader))
                     .advisors(a->a.param(ChatMemory.CONVERSATION_ID,memoryConversationId))
