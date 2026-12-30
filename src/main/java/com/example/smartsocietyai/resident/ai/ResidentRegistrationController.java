@@ -84,9 +84,7 @@ public class ResidentRegistrationController {
 
         // Lock and scope the draft to the authenticated user. The society ID is read
         // from the persisted draft and authorization is checked again before creation.
-        ResidentRegistrationDraftEntity draft = drafts.findAll().stream()
-                .filter(item -> item.getId().equals(registrationId))
-                .findFirst()
+        ResidentRegistrationDraftEntity draft = drafts.findById(registrationId)
                 .orElseThrow(() -> new IllegalArgumentException(
                         "Registration draft was not found. Please prepare a new registration."));
 
