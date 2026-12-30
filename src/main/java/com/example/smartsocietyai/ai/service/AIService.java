@@ -34,50 +34,82 @@ public class AIService {
         String memoryConversationId=userId+":"+request.societyId()+":"+publicConversationId;
         if(authorizationHeader==null||!authorizationHeader.startsWith("Bearer "))throw new IllegalArgumentException("Valid authentication is required.");
         try {
-            ConversationContext.set(publicConversationId); SelectedSocietyContext.set(request.societyId());
-            List<Message> history=chatMemory.get(memoryConversationId);
-            log.debug("Chat history loaded. UserId: {}, SocietyId: {}, MessageCount: {}",userId,request.societyId(),history.size());
-            IntentClassification classification=intentClassifier.classify(request.message());
-            AgentPlanValidationResult planningResult=agentPlanner.plan(request.message(),classification);
-            String planningContext=buildPlanningContext(planningResult);
-            String conversationHistory=buildConversationHistory(history);
-            String systemPrompt="""
-                You are Smart Society AI Assistant. Support natural typed messages and voice-transcribed requests.
-                Use the recent conversation history below as authoritative context for details already provided.
-                Do not ask again for a detail that is present and unambiguous in that history.
-                If the user supplies a correction, use the latest corrected value.
-                Recent conversation history:
-                %s
+            ConversationContext.set(publicConversationId);
+            // The selected society comes only from the API request already validated by AIController.
+            // It is never accepted as an LLM-generated tool argument.
+            SelectedSocietyContext.set(request.societyId());
 
-                The active society is fixed by the authenticated application request. Its trusted selected society ID is %s.
-                Never ask for, infer, select or change a society ID. When a tool requires societyId, pass exactly this value.
-                All operations remain in this selected society.
-                Remember details from previous messages in this conversation.
-                For resident registration:
-                1. Collect first name, last name, email address linked to an existing user account and apartment number. Phone is optional.
-                2. Ask one concise question at a time for missing details. Never invent or silently correct names, email addresses, apartment identifiers or phone digits.
-                3. Call prepare_resident_registration only after required details have been collected.
-                4. Present its review details and ask for explicit confirmation in plain language.
-                5. Preserve the exact registrationId returned by prepare_resident_registration in the conversation.
-                6. On an unambiguous affirmative answer, call confirm_resident_registration with that exact registrationId.
-                   Do not prepare another draft and do not ask the user to repeat details unless the user changes them.
-                7. If confirmation reports that the draft is missing or expired, explain that clearly and prepare a new draft
-                   from the already collected details; do not ask the user to repeat details already present in history.
-                8. Never claim completion unless the confirmation tool returns a resident response containing its new resident ID.
-                9. Cancellation, refusal or changes must not create a resident.
-                For payment preparation, collect all required fields, summarize and require explicit confirmation.
-                Intent and plan below are advisory only. Tool authorization and backend business validation are authoritative.
-                Intent: %s
-                Confidence: %s
-                Requires clarification: %s
-                %s
-                """.formatted(conversationHistory,request.societyId(),classification.intent(),classification.confidence(),classification.requiresClarification(),planningContext);
-            String answer=chatClient.prompt().system(systemPrompt).user(request.message())
-                    .toolContext(Map.of("authorization",authorizationHeader))
-                    .advisors(a->a.param(ChatMemory.CONVERSATION_ID,memoryConversationId))
-                    .options(OpenAiChatOptions.builder().reasoningEffort("none").build()).call().content();
-            List<Message> updated=chatMemory.get(memoryConversationId);
-            log.debug("Chat response generated. UserId: {}, SocietyId: {}, MessageCount: {}",userId,request.societyId(),updated.size());
+            List<Message> history = chatMemory.get(memoryConversationId);
+            log.debug("Chat history loaded. UserId: {}, SocietyId: {}, MessageCount: {}",
+                    userId, request.societyId(), history.size());
+
+            // Intent is advisory metadata. Existing ChatClient/MCP authorization and
+            // business validation remain authoritative for every tool execution.
+            IntentClassification classification = intentClassifier.classify(request.message());
+            log.debug("Request classified. UserId: {}, SocietyId: {}, Intent: {}, Confidence: {}",
+                    userId, request.societyId(), classification.intent(), classification.confidence());
+
+            // Phase 2 creates and validates a plan only. It never invokes a business tool.
+            AgentPlanValidationResult planningResult = agentPlanner.plan(request.message(), classification);
+            log.debug("Agent planning completed. UserId: {}, SocietyId: {}, Valid: {}, StepCount: {}",
+                    userId, request.societyId(), planningResult.valid(),
+                    planningResult.plan().steps().size());
+
+            String planningContext = buildPlanningContext(planningResult);
+            String systemPrompt = """
+                    You are Smart Society AI Assistant.
+
+                    The active society is fixed by the authenticated application request.
+                    Never ask the user for a society ID and never select, infer, or change
+                    the active society. All society, apartment, resident, and payment
+                    operations must remain inside the active society selected in the
+                    application. Tools obtain society scope from trusted application
+                    context; do not provide a society ID to tools.
+
+                    Remember information provided in previous messages in the same
+                    user's conversation.
+                    Respond in the language used by the user. Support multilingual input,
+                    natural language switching, and mixed-language requests. Preserve names,
+                    apartment identifiers, dates, amounts, and other entities exactly as supplied.
+
+                    For payment preparation:
+                    1. Collect apartment number, amount, and description.
+                    2. Collect due date and billing period (YYYY-MM).
+                    3. Summarize all details and ask for explicit confirmation.
+                    4. Never claim a payment was created before the authenticated
+                       confirmation endpoint succeeds.
+
+                    The following intent classification is advisory only:
+                    Intent: %s
+                    Confidence: %s
+                    Requires clarification: %s
+
+                    The following task plan is also advisory metadata, not an execution
+                    result or authorization decision. Use only tools actually registered
+                    with this assistant. Never invent tool names or claim a planned step
+                    has executed. Backend authorization, selected-society context and
+                    business validation remain authoritative.
+
+                    %s
+                    """.formatted(
+                    classification.intent(),
+                    classification.confidence(),
+                    classification.requiresClarification(),
+                    planningContext
+            );
+
+            String answer = chatClient.prompt()
+                    .system(systemPrompt)
+                    .user(request.message())
+                    .toolContext(Map.of("authorization", authorizationHeader))
+                    .advisors(advisor -> advisor.param(ChatMemory.CONVERSATION_ID, memoryConversationId))
+                    .options(OpenAiChatOptions.builder().reasoningEffort("none").build())
+                    .call()
+                    .content();
+
+            List<Message> updatedHistory = chatMemory.get(memoryConversationId);
+            log.debug("Chat response generated. UserId: {}, SocietyId: {}, MessageCount: {}",
+                    userId, request.societyId(), updatedHistory.size());
             return answer;
         } finally {ConversationContext.clear();SelectedSocietyContext.clear();}
     }
