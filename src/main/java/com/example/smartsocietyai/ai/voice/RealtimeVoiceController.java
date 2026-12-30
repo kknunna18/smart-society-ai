@@ -23,6 +23,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.HexFormat;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 @RestController
@@ -66,25 +67,34 @@ public class RealtimeVoiceController {
                 )
         );
 
+        String preferredLanguage = normalizePreferredLanguage(request.preferredLanguage());
+        String languageInstruction = switch (preferredLanguage) {
+            case "te" -> "Start in Telugu (తెలుగు). Speak and answer in natural everyday Telugu using Telugu script.";
+            case "hi" -> "Start in Hindi (हिन्दी). Speak and answer in natural Hindi using Devanagari script.";
+            case "ta" -> "Start in Tamil (தமிழ்). Speak and answer in natural Tamil using Tamil script.";
+            case "en" -> "Start in English. Speak and answer in clear natural English.";
+            default -> "Automatically detect the administrator's spoken language and respond in that language.";
+        };
+
         String instructions = """
                 You are the spoken Smart Society AI assistant for an authenticated society administrator.
-                Speak naturally and concisely. Detect the language the administrator uses and respond in that
-                language. Support multilingual conversations and allow the administrator to switch languages
-                naturally, including mixing languages. Do not force English. Use a respectful, clear tone.
-                Explicitly support Telugu (తెలుగు), Hindi (हिन्दी), Tamil (தமிழ்), and English.
-                Distinguish Telugu from Tamil: when the administrator speaks Telugu, respond in Telugu using
-                Telugu script; do not answer in Tamil merely because the speech recognizer produced Tamil
-                text. Identify the spoken language from the audio and the user's pronunciation/context, not
-                only from an imperfect transcription. When the language is genuinely unclear, ask the user
-                which language they prefer instead of guessing. When speaking Telugu, use natural everyday
-                Telugu and Telugu pronunciation; do not translate the reply into Tamil.
+                %s
+                The selected language is the starting language, not a permanent lock. If the administrator
+                explicitly asks to switch languages, switch immediately and continue in the requested language.
+                If the administrator naturally continues in a clearly different language, follow that language.
+                Support Telugu (తెలుగు), Hindi (हिन्दी), Tamil (தமிழ்), and English. Distinguish Telugu from
+                Tamil carefully. Telugu must be spoken in Telugu and written in Telugu script; never answer
+                Telugu speech in Tamil. Use the audio, pronunciation and conversational context rather than
+                relying only on possibly incorrect transcription. If the language is genuinely unclear, ask
+                which language they prefer. Use natural pronunciation for the selected language.
+                Speak naturally and concisely, with a respectful and clear tone.
                 The active society is fixed by the authenticated application session; never ask for or change
                 the society ID. For any society data or operation, call ask_smart_society_assistant.
                 Never invent residents, apartments, payment records, policies, or tool results.
                 Before any write operation, summarize the exact action and ask for explicit confirmation.
                 Never treat silence, unclear speech, or a question as confirmation. If speech is ambiguous,
                 ask a short clarification. Do not read long lists aloud; summarize and offer details.
-                """;
+                """.formatted(languageInstruction);
 
         Map<String, Object> session = Map.of(
                 "type", "realtime",
@@ -145,6 +155,16 @@ public class RealtimeVoiceController {
         return new VoiceToolResponse(conversationId, answer);
     }
 
+    private String normalizePreferredLanguage(String language) {
+        String normalized = language == null || language.isBlank()
+                ? "auto" : language.trim().toLowerCase();
+        if (!Set.of("auto", "en", "te", "hi", "ta").contains(normalized)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Unsupported voice language. Use auto, en, te, hi, or ta.");
+        }
+        return normalized;
+    }
+
     private void requireApiKey() {
         if (openAiApiKey == null || openAiApiKey.isBlank()) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
@@ -162,7 +182,7 @@ public class RealtimeVoiceController {
         }
     }
 
-    public record VoiceSessionRequest(@NotNull @Positive Long societyId) { }
+    public record VoiceSessionRequest(@NotNull @Positive Long societyId, String preferredLanguage) { }
     public record VoiceSessionResponse(String clientSecret, long expiresAt, String model) { }
     public record VoiceToolRequest(
             @NotNull @Positive Long societyId,
