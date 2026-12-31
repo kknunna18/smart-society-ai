@@ -1,17 +1,14 @@
 package com.example.smartsocietyai.ai.agent.intent;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.ai.chat.client.ChatClient;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class IntentClassifierTest {
 
-    private final IntentClassifier classifier = new IntentClassifier(ChatClient.builder(null));
-
     @Test
     void parsesPlainJsonClassification() {
-        IntentClassification result = classifier.parseClassification("""
+        IntentClassification result = IntentClassifier.parseClassification("""
                 {"confidence":0.99,"intent":"REGISTER_RESIDENT","requiresClarification":false,"requiresTools":true}
                 """);
         assertEquals(AgentIntent.REGISTER_RESIDENT, result.intent());
