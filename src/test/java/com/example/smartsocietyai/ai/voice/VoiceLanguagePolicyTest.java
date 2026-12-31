@@ -32,4 +32,21 @@ class VoiceLanguagePolicyTest {
         assertTrue(instructions.contains("Telugu"));
         assertTrue(instructions.contains("Switch only"));
     }
+
+    @Test
+    void registrationInstructionsRequireExactCorrectionsAndFreshConfirmation() {
+        String instructions = policy.instructions("en");
+        assertTrue(instructions.contains("immediately discard the old"));
+        assertTrue(instructions.contains("never guess letters"));
+        assertTrue(instructions.contains("Any correction after read-back invalidates"));
+        assertTrue(instructions.contains("Never silently substitute a guessed email"));
+    }
+
+    @Test
+    void teluguInstructionsPrioritizeNaturalSpokenLanguage() {
+        String instructions = policy.instructions("te");
+        assertTrue(instructions.contains("fluent, natural everyday Telugu"));
+        assertTrue(instructions.contains("Avoid unnatural translations"));
+        assertTrue(instructions.contains("Do not emit multiple consecutive assistant messages"));
+    }
 }
