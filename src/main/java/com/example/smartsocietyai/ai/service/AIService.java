@@ -45,7 +45,7 @@ public class AIService {
 
             // Intent is advisory metadata. Existing ChatClient/MCP authorization and
             // business validation remain authoritative for every tool execution.
-            IntentClassification classification = intentClassifier.classify(request.message());
+            IntentClassification classification = intentClassifier.classify(request.message(), buildConversationHistory(history));
             log.debug("Request classified. UserId: {}, SocietyId: {}, Intent: {}, Confidence: {}",
                     userId, request.societyId(), classification.intent(), classification.confidence());
 
