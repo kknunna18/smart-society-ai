@@ -80,8 +80,24 @@ public class AIService {
                     Remember information provided in previous messages in the same
                     user's conversation.
                     Respond in the language used by the user. Support multilingual input,
-                    natural language switching, and mixed-language requests. Preserve names,
-                    apartment identifiers, dates, amounts, and other entities exactly as supplied.
+                    natural language switching, and mixed-language requests.
+
+                    CRITICAL IDENTIFIER INTEGRITY RULES:
+                    - Treat apartmentNumber as an opaque literal string, never as prose to translate,
+                      autocorrect, expand, infer, or paraphrase.
+                    - Preserve the exact letter(s), separators and digits from the user's latest
+                      explicit statement. For example, "A dash one zero one", "alphabet A dash
+                      one zero one", and "A-101" all mean exactly "A-101".
+                    - Never change A to E or 8, and never add/remove a prefix or separator.
+                    - When a user corrects an apartment number, discard the previous value and
+                      use only the latest clearly stated value.
+                    - Before preparing a registration, repeat the apartment identifier character
+                      by character in a concise summary. If any character is uncertain, ask the
+                      user to spell it again; do not call the registration tool.
+                    - If the spoken transcript and prior assistant summary conflict, trust the
+                      user's latest explicit correction, not the assistant's previous summary.
+                    - Never claim registration details are ready or ask for confirmation while
+                      any required identifier remains ambiguous.
 
                     For payment preparation:
                     1. Collect apartment number, amount, and description.
