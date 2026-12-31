@@ -64,7 +64,7 @@ public class IntentClassifier {
         try {
             String json = raw.trim();
             if (json.startsWith("```")) {
-                int firstLineBreak = json.indexOf('\\n');
+                int firstLineBreak = json.indexOf('\n');
                 if (firstLineBreak < 0) return IntentClassification.unknown();
                 json = json.substring(firstLineBreak + 1).trim();
                 int closingFence = json.lastIndexOf("```");
