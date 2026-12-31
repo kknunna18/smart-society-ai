@@ -59,7 +59,7 @@ public class IntentClassifier {
         }
     }
 
-    IntentClassification parseClassification(String raw) {
+    static IntentClassification parseClassification(String raw) {
         if (raw == null || raw.isBlank()) return IntentClassification.unknown();
         try {
             String json = raw.trim();
