@@ -121,6 +121,13 @@ public class RealtimeVoiceController {
         return new VoiceToolResponse(result.conversationId(), result.answer());
     }
 
+    @PostMapping("/message")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void persistTranscriptMessage(@Valid @RequestBody VoiceTranscriptMessageRequest request) {
+        conversations.appendMessage(request.conversationId(), request.societyId(),
+                request.role(), request.content());
+    }
+
     private void requireApiKey() {
         if (openAiApiKey == null || openAiApiKey.isBlank()) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
@@ -145,4 +152,9 @@ public class RealtimeVoiceController {
             @Size(max = 100) String conversationId,
             @NotBlank @Size(max = 4000) String question) { }
     public record VoiceToolResponse(String conversationId, String answer) { }
+    public record VoiceTranscriptMessageRequest(
+            @NotNull @Positive Long societyId,
+            @NotBlank @Size(max = 100) String conversationId,
+            @NotBlank @Size(max = 12) String role,
+            @NotBlank @Size(max = 20000) String content) { }
 }
