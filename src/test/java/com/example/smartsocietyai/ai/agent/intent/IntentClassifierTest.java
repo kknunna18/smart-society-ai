@@ -19,7 +19,7 @@ class IntentClassifierTest {
 
     @Test
     void parsesJsonInsideMarkdownFence() {
-        IntentClassification result = classifier.parseClassification("""
+        IntentClassification result = IntentClassifier.parseClassification("""
                 ```json
                 {"confidence":0.8,"intent":"GET_RESIDENT_COUNT","requiresClarification":false,"requiresTools":true}
                 ```
@@ -29,9 +29,9 @@ class IntentClassifierTest {
 
     @Test
     void malformedOrIncompleteJsonFailsClosed() {
-        assertEquals(AgentIntent.UNKNOWN, classifier.parseClassification("not json").intent());
+        assertEquals(AgentIntent.UNKNOWN, IntentClassifier.parseClassification("not json").intent());
         assertEquals(AgentIntent.UNKNOWN,
-                classifier.parseClassification("{\"intent\":\"REGISTER_RESIDENT\"}").intent());
+                IntentClassifier.parseClassification("{\"intent\":\"REGISTER_RESIDENT\"}").intent());
     }
 
     @Test
