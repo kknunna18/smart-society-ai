@@ -49,6 +49,16 @@ public class AIService {
             log.debug("Request classified. UserId: {}, SocietyId: {}, Intent: {}, Confidence: {}",
                     userId, request.societyId(), classification.intent(), classification.confidence());
 
+            // Fail closed: malformed/unknown/ambiguous classifications must never reach
+            // the tool-enabled assistant, where a second model pass could still invoke a write tool.
+            if (classification.intent() == com.example.smartsocietyai.ai.agent.intent.AgentIntent.UNKNOWN
+                    || classification.intent() == com.example.smartsocietyai.ai.agent.intent.AgentIntent.CLARIFICATION_REQUIRED
+                    || classification.intent() == com.example.smartsocietyai.ai.agent.intent.AgentIntent.UNSUPPORTED_REQUEST
+                    || classification.requiresClarification()) {
+                return "I couldn't confidently understand the requested operation. "
+                        + "Please rephrase it and provide any missing details. No action was performed.";
+            }
+
             // Phase 2 creates and validates a plan only. It never invokes a business tool.
             AgentPlanValidationResult planningResult = agentPlanner.plan(request.message(), classification);
             log.debug("Agent planning completed. UserId: {}, SocietyId: {}, Valid: {}, StepCount: {}",
