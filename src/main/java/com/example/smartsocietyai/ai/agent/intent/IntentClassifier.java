@@ -41,13 +41,15 @@ public class IntentClassifier {
         this.classificationClient = chatClientBuilder.build();
     }
 
-    public IntentClassification classify(String userMessage) {
+    public IntentClassification classify(String userMessage) { return classify(userMessage, "No prior conversation context."); }
+
+    public IntentClassification classify(String userMessage, String conversationHistory) {
         if (userMessage == null || userMessage.isBlank()) {
             return IntentClassification.unknown();
         }
         try {
             String raw = classificationClient.prompt()
-                    .system(CLASSIFICATION_PROMPT)
+                    .system(CLASSIFICATION_PROMPT + "\n\nConversation history (context only):\n" + conversationHistory)
                     .user(userMessage)
                     .call()
                     .content();
