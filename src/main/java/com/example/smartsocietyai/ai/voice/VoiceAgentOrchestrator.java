@@ -26,7 +26,8 @@ public class VoiceAgentOrchestrator {
         try {
             String answer = aiService.chat(
                     new ChatRequest(conversationId, societyId, question), authorizationHeader);
-            conversations.recordExchange(conversationId, societyId, question, answer);
+            // Full voice turns are persisted from Realtime transcription events via /message.
+            // Do not save this tool request/response as a second, duplicate transcript exchange.
             return new VoiceAgentResult(conversationId, answer);
         } finally {
             log.info("Voice tool request completed. SocietyId={}, ConversationId={}, DurationMs={}",
