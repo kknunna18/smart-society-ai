@@ -43,6 +43,26 @@ public class AiConversationService {
  }
 
  @Transactional
+ public void appendMessage(String id, Long societyId, String role, String content) {
+  if (id == null || id.isBlank() || id.length() > 100)
+   throw new IllegalArgumentException("A valid conversation ID is required.");
+  if (!"user".equals(role) && !"assistant".equals(role))
+   throw new IllegalArgumentException("Conversation message role must be user or assistant.");
+  if (content == null || content.isBlank() || content.length() > 20000)
+   throw new IllegalArgumentException("Conversation message must contain 1 to 20000 characters.");
+  Long uid = currentUser.getCurrentUserId();
+  authorize(uid, societyId);
+  AiConversation c = conversations.findByPublicIdAndUserIdAndSocietyId(id, uid, societyId).orElseGet(() -> {
+   AiConversation n = new AiConversation(); n.setPublicId(id); n.setUserId(uid);
+   n.setSocietyId(societyId); n.setTitle("user".equals(role) ? title(content) : "Voice conversation");
+   return conversations.save(n);
+  });
+  save(c, role, content.trim());
+  c.setUpdatedAt(LocalDateTime.now());
+  conversations.save(c);
+ }
+
+ @Transactional
  public void recordExchange(String id, Long societyId, String userText, String answer) {
   Long uid = currentUser.getCurrentUserId(); authorize(uid, societyId);
   AiConversation c = conversations.findByPublicIdAndUserIdAndSocietyId(id, uid, societyId).orElseGet(() -> {
