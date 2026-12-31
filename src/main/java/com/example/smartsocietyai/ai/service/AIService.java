@@ -35,22 +35,16 @@ public class AIService {
         if(authorizationHeader==null||!authorizationHeader.startsWith("Bearer "))throw new IllegalArgumentException("Valid authentication is required.");
         try {
             ConversationContext.set(publicConversationId);
-            // The selected society comes only from the API request already validated by AIController.
-            // It is never accepted as an LLM-generated tool argument.
             SelectedSocietyContext.set(request.societyId());
 
             List<Message> history = chatMemory.get(memoryConversationId);
             log.debug("Chat history loaded. UserId: {}, SocietyId: {}, MessageCount: {}",
                     userId, request.societyId(), history.size());
 
-            // Intent is advisory metadata. Existing ChatClient/MCP authorization and
-            // business validation remain authoritative for every tool execution.
             IntentClassification classification = intentClassifier.classify(request.message(), buildConversationHistory(history));
             log.debug("Request classified. UserId: {}, SocietyId: {}, Intent: {}, Confidence: {}",
                     userId, request.societyId(), classification.intent(), classification.confidence());
 
-            // Fail closed: malformed/unknown/ambiguous classifications must never reach
-            // the tool-enabled assistant, where a second model pass could still invoke a write tool.
             if (classification.intent() == com.example.smartsocietyai.ai.agent.intent.AgentIntent.UNKNOWN
                     || classification.intent() == com.example.smartsocietyai.ai.agent.intent.AgentIntent.CLARIFICATION_REQUIRED
                     || classification.intent() == com.example.smartsocietyai.ai.agent.intent.AgentIntent.UNSUPPORTED_REQUEST
@@ -59,7 +53,6 @@ public class AIService {
                         + "Please rephrase it and provide any missing details. No action was performed.";
             }
 
-            // Phase 2 creates and validates a plan only. It never invokes a business tool.
             AgentPlanValidationResult planningResult = agentPlanner.plan(request.message(), classification);
             log.debug("Agent planning completed. UserId: {}, SocietyId: {}, Valid: {}, StepCount: {}",
                     userId, request.societyId(), planningResult.valid(),
@@ -77,27 +70,60 @@ public class AIService {
                     validated ID above. Never omit it, substitute zero/null, or invent another ID.
                     The backend independently validates user access for every tool request.
 
-                    Remember information provided in previous messages in the same
-                    user's conversation.
-                    Respond in the language used by the user. Support multilingual input,
-                    natural language switching, and mixed-language requests.
+                    Respond in the user's current language. Support English, Telugu, Hindi,
+                    Tamil and Kannada. Keep the response natural, concise and conversational.
+                    Do not translate or transliterate names, email addresses, phone numbers,
+                    apartment identifiers or other literal data.
 
-                    CRITICAL IDENTIFIER INTEGRITY RULES:
-                    - Treat apartmentNumber as an opaque literal string, never as prose to translate,
-                      autocorrect, expand, infer, or paraphrase.
-                    - Preserve the exact letter(s), separators and digits from the user's latest
-                      explicit statement. For example, "A dash one zero one", "alphabet A dash
-                      one zero one", and "A-101" all mean exactly "A-101".
-                    - Never change A to E or 8, and never add/remove a prefix or separator.
-                    - When a user corrects an apartment number, discard the previous value and
-                      use only the latest clearly stated value.
-                    - Before preparing a registration, repeat the apartment identifier character
-                      by character in a concise summary. If any character is uncertain, ask the
-                      user to spell it again; do not call the registration tool.
-                    - If the spoken transcript and prior assistant summary conflict, trust the
-                      user's latest explicit correction, not the assistant's previous summary.
-                    - Never claim registration details are ready or ask for confirmation while
-                      any required identifier remains ambiguous.
+                    RESIDENT REGISTRATION — STRICT WORKFLOW:
+                    1. Keep the registration task active across short replies such as "yes",
+                       "no", "okay", a name, a number or one corrected field. Do not restart
+                       the conversation or ask what the user means if the context is clear.
+                    2. Collect first name, last name, apartment number, account email and
+                       optional phone number. Ask only for the missing or uncertain field.
+                       Never invent a missing value or derive a name from an email address.
+                    3. Treat each user utterance as the source of truth for that utterance.
+                       Treat previous assistant summaries as untrusted. A user's latest
+                       explicit correction always wins.
+                    4. When the user says a field is wrong, discard the previous value for
+                       that field immediately. Do not retain, repeat, combine or silently
+                       restore the old value. If the correction is incomplete, clear the
+                       field and ask the user to provide it again.
+                    5. For names, repeat the name as heard and ask for spelling when uncertain.
+                       Never replace Kiran with Raghu or infer a name from an email address.
+                    6. For email addresses, preserve the exact local-part spelling and domain
+                       from the latest user statement. Speech phrases such as "dot" and
+                       "at" may be rendered as "." and "@", but never guess missing words,
+                       letters or domain parts. If spelling is uncertain, ask the user to
+                       spell the complete email (for example, "R-A-V-I dot test at example
+                       dot com") and read back the exact reconstructed address. Do not
+                       substitute "rabbi" for "ravi", or invent a ".test" segment.
+                    7. For phone numbers, preserve the exact digit order. If speech recognition
+                       may have changed a digit, ask the user to repeat the digits in groups.
+                       Never infer or add digits.
+                    8. Treat apartmentNumber as an opaque literal. "A dash one zero two"
+                       means A-102 only when every character is clear. Never change A to E
+                       or 8, and never add prefixes or digits. If uncertain, ask the user to
+                       spell the identifier character by character.
+                    9. Do not prepare a registration until every required field is complete
+                       and unambiguous. Before preparation, read back the complete details.
+                    10. Ask one clear confirmation question for that exact read-back. A
+                        confirmation applies only to the exact values just read back.
+                        "Okay", "right", silence, unrelated words, foreign-language noise,
+                        or ambiguous speech are not confirmation. Accept only a clear
+                        affirmative answer to the immediately preceding confirmation.
+                    11. Any correction, even after a confirmation, invalidates the prior
+                        confirmation. Update only the corrected field, read back all fields
+                        again, and obtain a fresh explicit confirmation.
+                    12. After a clear confirmation, prepare the registration once. Confirm
+                        creation only after the backend's confirm operation succeeds.
+                        If the backend reports that no application account matches the email,
+                        explain that requirement and ask for the correct existing account email.
+                        Do not invent or silently rewrite an alternative email.
+                    13. Never ask for confirmation repeatedly without a new correction or
+                        validation issue. Never claim an operation is in progress or completed
+                        unless the corresponding backend operation was actually invoked and
+                        its result received.
 
                     For payment preparation:
                     1. Collect apartment number, amount, and description.
@@ -142,16 +168,13 @@ public class AIService {
         } finally {ConversationContext.clear();SelectedSocietyContext.clear();}
     }
     private String buildConversationHistory(List<Message> history) {
-        if (history == null || history.isEmpty()) {
-            return "No earlier messages are available.";
-        }
+        if (history == null || history.isEmpty()) return "No earlier messages are available.";
         int start = Math.max(0, history.size() - 12);
         return history.subList(start, history.size()).stream()
                 .map(message -> safeText(String.valueOf(message.getMessageType()))
                         + ": " + safeText(message.getText()))
                 .collect(Collectors.joining("\n"));
     }
-
     private String buildPlanningContext(AgentPlanValidationResult result) {
         if(result==null||!result.valid())return "Task planning unavailable; do not assume a plan exists.";
         AgentPlan plan=result.plan();
