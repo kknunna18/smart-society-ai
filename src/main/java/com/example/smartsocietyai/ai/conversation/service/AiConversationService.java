@@ -63,6 +63,30 @@ public class AiConversationService {
  }
 
  @Transactional
+ public void startVoiceSession(String id, Long societyId, long maxDurationSeconds) {
+  if (id == null || id.isBlank() || id.length() > 100 || maxDurationSeconds < 1 || maxDurationSeconds > 900)
+   throw new IllegalArgumentException("Invalid voice session details.");
+  Long uid = currentUser.getCurrentUserId(); authorize(uid, societyId);
+  AiConversation conversation = conversations.findByPublicIdAndUserIdAndSocietyId(id, uid, societyId)
+   .orElseGet(() -> {
+    AiConversation created = new AiConversation(); created.setPublicId(id); created.setUserId(uid);
+    created.setSocietyId(societyId); created.setTitle("Voice conversation");
+    return conversations.save(created);
+   });
+  conversation.setVoiceSessionExpiresAt(LocalDateTime.now().plusSeconds(maxDurationSeconds));
+  conversations.save(conversation);
+ }
+
+ @Transactional(readOnly = true)
+ public void validateVoiceSessionActive(String id, Long societyId) {
+  AiConversation conversation = owned(id, societyId);
+  if (conversation.getVoiceSessionExpiresAt() == null
+      || !conversation.getVoiceSessionExpiresAt().isAfter(LocalDateTime.now())) {
+   throw new AccessDeniedException("This voice session has expired. Start a new voice session to continue.");
+  }
+ }
+
+ @Transactional
  public void recordVoiceUsage(String id, Long societyId, long inputTokens, long outputTokens,
                               long durationSeconds, String model) {
   if (id == null || id.isBlank() || id.length() > 100
