@@ -37,6 +37,21 @@ public class AiConversation {
     @Column(name = "updated_at", nullable = false)
     private LocalDateTime updatedAt;
 
+    @Column(name = "voice_input_tokens", nullable = false)
+    private long voiceInputTokens;
+
+    @Column(name = "voice_output_tokens", nullable = false)
+    private long voiceOutputTokens;
+
+    @Column(name = "voice_estimated_cost_usd", nullable = false, precision = 14, scale = 8)
+    private java.math.BigDecimal voiceEstimatedCostUsd = java.math.BigDecimal.ZERO;
+
+    @Column(name = "voice_duration_seconds", nullable = false)
+    private long voiceDurationSeconds;
+
+    @Column(name = "voice_model", length = 100)
+    private String voiceModel;
+
     @PrePersist
     void onCreate() {
         LocalDateTime now = LocalDateTime.now();
