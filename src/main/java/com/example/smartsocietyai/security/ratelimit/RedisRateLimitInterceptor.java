@@ -88,7 +88,7 @@ public class RedisRateLimitInterceptor implements HandlerInterceptor {
 
         Long ttl = redis.getExpire(key);
         response.setHeader("X-RateLimit-Limit", Integer.toString(limit));
-        response.setHeader("X-RateLimit-Remaining", Integer.toString(Math.max(0, limit - count)));
+        response.setHeader("X-RateLimit-Remaining", Long.toString(Math.max(0L, (long) limit - count)));
         if (ttl != null && ttl > 0) response.setHeader("X-RateLimit-Reset", Long.toString(ttl));
     }
 
