@@ -13,7 +13,7 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 public class AIConfig {
     @Bean public ChatMemory chatMemory(ChatMemoryRepository repository) {
-        return MessageWindowChatMemory.builder().chatMemoryRepository(repository).maxMessages(20).build();
+        return MessageWindowChatMemory.builder().chatMemoryRepository(repository).maxMessages(12).build();
     }
     @Bean public ChatClient chatClient(ChatClient.Builder builder, ChatMemory chatMemory,
             SocietyAiTools societyAiTools, SyncMcpToolCallbackProvider mcpTools) {

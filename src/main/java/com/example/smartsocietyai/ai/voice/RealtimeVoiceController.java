@@ -1,8 +1,6 @@
 package com.example.smartsocietyai.ai.voice;
 
 import com.example.smartsocietyai.ai.conversation.service.AiConversationService;
-import com.example.smartsocietyai.ai.dto.ChatRequest;
-import com.example.smartsocietyai.ai.service.AIService;
 import com.example.smartsocietyai.common.security.CurrentUserService;
 import com.fasterxml.jackson.databind.JsonNode;
 import jakarta.servlet.http.HttpServletRequest;
@@ -23,7 +21,6 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.HexFormat;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 
 @RestController
@@ -33,7 +30,8 @@ public class RealtimeVoiceController {
 
     private static final String REALTIME_URL = "https://api.openai.com/v1/realtime/client_secrets";
     private final AiConversationService conversations;
-    private final AIService aiService;
+    private final VoiceAgentOrchestrator orchestrator;
+    private final VoiceLanguagePolicy languagePolicy;
     private final CurrentUserService currentUser;
     private final RestClient.Builder restClientBuilder;
 
@@ -50,6 +48,7 @@ public class RealtimeVoiceController {
     public VoiceSessionResponse createSession(@Valid @RequestBody VoiceSessionRequest request) {
         requireApiKey();
         conversations.validateSocietyAccess(request.societyId());
+        conversations.startVoiceSession(request.conversationId(), request.societyId(), 900);
 
         Long userId = currentUser.getCurrentUserId();
         Map<String, Object> assistantTool = Map.of(
@@ -67,36 +66,7 @@ public class RealtimeVoiceController {
                 )
         );
 
-        String preferredLanguage = normalizePreferredLanguage(request.preferredLanguage());
-        String languageInstruction = switch (preferredLanguage) {
-            case "te" -> "Start in Telugu (తెలుగు). Speak and answer in natural everyday Telugu using Telugu script.";
-            case "hi" -> "Start in Hindi (हिन्दी). Speak and answer in natural Hindi using Devanagari script.";
-            case "ta" -> "Start in Tamil (தமிழ்). Speak and answer in natural Tamil using Tamil script.";
-            case "en" -> "Start in English. Speak and answer in clear natural English.";
-            default -> "Automatically detect the administrator's spoken language and respond in that language.";
-        };
-
-        String instructions = """
-                You are the spoken Smart Society AI assistant for an authenticated society administrator.
-                %s
-                Keep the selected language as the active response language for the entire session.
-                Do not switch languages merely because of an isolated foreign-language word, name, greeting,
-                noisy audio, or an unreliable transcription. Switch only when the administrator clearly and
-                explicitly requests a language change (for example, "switch to Telugu" or "ఇంగ్లీష్‌లో
-                మాట్లాడండి"). After an explicit switch, keep the newly requested language active until another
-                explicit language-change request. Support Telugu (తెలుగు), Hindi (हिन्दी), Tamil (தமிழ்), and
-                English. Distinguish Telugu from Tamil carefully. Telugu must be spoken in Telugu and written
-                in Telugu script; never answer Telugu speech in Tamil. Use natural pronunciation for the
-                active language. If the administrator speaks a short phrase in another language without
-                requesting a switch, continue answering in the selected active language.
-                Speak naturally and concisely, with a respectful and clear tone.
-                The active society is fixed by the authenticated application session; never ask for or change
-                the society ID. For any society data or operation, call ask_smart_society_assistant.
-                Never invent residents, apartments, payment records, policies, or tool results.
-                Before any write operation, summarize the exact action and ask for explicit confirmation.
-                Never treat silence, unclear speech, or a question as confirmation. If speech is ambiguous,
-                ask a short clarification. Do not read long lists aloud; summarize and offer details.
-                """.formatted(languageInstruction);
+        String instructions = languagePolicy.instructions(request.preferredLanguage());
 
         Map<String, Object> session = Map.of(
                 "type", "realtime",
@@ -121,7 +91,7 @@ public class RealtimeVoiceController {
                     .header("Content-Type", "application/json")
                     .header("OpenAI-Safety-Identifier", safetyIdentifier(userId))
                     .body(Map.of(
-                            "expires_after", Map.of("anchor", "created_at", "seconds", 600),
+                            "expires_after", Map.of("anchor", "created_at", "seconds", 900),
                             "session", session
                     ))
                     .retrieve()
@@ -143,28 +113,28 @@ public class RealtimeVoiceController {
     public VoiceToolResponse executeAssistantTool(
             @Valid @RequestBody VoiceToolRequest request,
             HttpServletRequest httpRequest) {
+        conversations.validateVoiceSessionActive(request.conversationId(), request.societyId());
         String authorization = httpRequest.getHeader("Authorization");
         if (authorization == null || !authorization.startsWith("Bearer ") || authorization.length() <= 7) {
             throw new AccessDeniedException("Valid authentication is required.");
         }
-        conversations.validateSocietyAccess(request.societyId());
-        String conversationId = request.conversationId() == null || request.conversationId().isBlank()
-                ? UUID.randomUUID().toString() : request.conversationId();
-
-        String answer = aiService.chat(
-                new ChatRequest(conversationId, request.societyId(), request.question()), authorization);
-        conversations.recordExchange(conversationId, request.societyId(), request.question(), answer);
-        return new VoiceToolResponse(conversationId, answer);
+        VoiceAgentOrchestrator.VoiceAgentResult result = orchestrator.handle(
+                request.conversationId(), request.societyId(), request.question(), authorization);
+        return new VoiceToolResponse(result.conversationId(), result.answer());
     }
 
-    private String normalizePreferredLanguage(String language) {
-        String normalized = language == null || language.isBlank()
-                ? "auto" : language.trim().toLowerCase();
-        if (!Set.of("auto", "en", "te", "hi", "ta").contains(normalized)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Unsupported voice language. Use auto, en, te, hi, or ta.");
-        }
-        return normalized;
+    @PostMapping("/message")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void persistTranscriptMessage(@Valid @RequestBody VoiceTranscriptMessageRequest request) {
+        conversations.appendMessage(request.conversationId(), request.societyId(),
+                request.role(), request.content());
+    }
+
+    @PostMapping("/usage")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void persistVoiceUsage(@Valid @RequestBody VoiceUsageRequest request) {
+        conversations.recordVoiceUsage(request.conversationId(), request.societyId(),
+                request.inputTokens(), request.outputTokens(), request.durationSeconds(), request.model());
     }
 
     private void requireApiKey() {
@@ -184,11 +154,23 @@ public class RealtimeVoiceController {
         }
     }
 
-    public record VoiceSessionRequest(@NotNull @Positive Long societyId, String preferredLanguage) { }
+    public record VoiceSessionRequest(@NotNull @Positive Long societyId, @NotBlank @Size(max = 100) String conversationId, String preferredLanguage) { }
     public record VoiceSessionResponse(String clientSecret, long expiresAt, String model) { }
     public record VoiceToolRequest(
             @NotNull @Positive Long societyId,
             @Size(max = 100) String conversationId,
             @NotBlank @Size(max = 4000) String question) { }
     public record VoiceToolResponse(String conversationId, String answer) { }
+    public record VoiceUsageRequest(
+            @NotNull @Positive Long societyId,
+            @NotBlank @Size(max = 100) String conversationId,
+            @jakarta.validation.constraints.PositiveOrZero long inputTokens,
+            @jakarta.validation.constraints.PositiveOrZero long outputTokens,
+            @jakarta.validation.constraints.PositiveOrZero long durationSeconds,
+            @NotBlank @Size(max = 100) String model) { }
+    public record VoiceTranscriptMessageRequest(
+            @NotNull @Positive Long societyId,
+            @NotBlank @Size(max = 100) String conversationId,
+            @NotBlank @Size(max = 12) String role,
+            @NotBlank @Size(max = 20000) String content) { }
 }

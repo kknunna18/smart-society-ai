@@ -1,5 +1,7 @@
 package com.example.smartsocietyai.ai.agent.intent;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.stereotype.Component;
@@ -14,19 +16,13 @@ public class IntentClassifier {
 
     private static final String CLASSIFICATION_PROMPT = """
             You classify requests for Smart Society AI Assistant.
-            Return only a structured classification matching the requested response type.
+            Return exactly one JSON object and no markdown or surrounding text:
+            {"intent":"REGISTER_RESIDENT","confidence":0.99,"requiresTools":true,"requiresClarification":false}
 
             Supported intents:
-            - GET_SOCIETY_DETAILS: asks for details about the currently selected society.
-            - GET_RESIDENT_COUNT: asks for the number of residents.
-            - GET_PENDING_PAYMENT_COUNT: asks how many maintenance payments are pending.
-            - PREPARE_MAINTENANCE_PAYMENT: asks to prepare a maintenance payment.
-            - REGISTER_RESIDENT: asks to add, onboard or register a resident.
-            - MULTI_STEP_QUERY: asks for two or more Smart Society data operations.
-            - GENERAL_QUESTION: asks a general informational question.
-            - CLARIFICATION_REQUIRED: the requested operation is unclear or required information is missing.
-            - UNSUPPORTED_REQUEST: asks for an operation outside the assistant's supported scope.
-            - UNKNOWN: the intent cannot be determined reliably.
+            GET_SOCIETY_DETAILS, GET_RESIDENT_COUNT, GET_PENDING_PAYMENT_COUNT,
+            PREPARE_MAINTENANCE_PAYMENT, REGISTER_RESIDENT, MULTI_STEP_QUERY,
+            GENERAL_QUESTION, CLARIFICATION_REQUIRED, UNSUPPORTED_REQUEST, UNKNOWN.
 
             Rules:
             1. Classify the latest message using supplied conversation context if present.
@@ -35,28 +31,66 @@ public class IntentClassifier {
             4. Set requiresClarification=true when a required detail is missing or ambiguous.
             5. Set requiresTools=true only when a supported Smart Society data operation is needed.
             6. Confidence must be between 0.0 and 1.0.
+            7. Use the exact JSON property names shown in the example.
             """;
 
+    private static final ObjectMapper JSON = new ObjectMapper();
     private final ChatClient classificationClient;
 
     public IntentClassifier(ChatClient.Builder chatClientBuilder) {
         this.classificationClient = chatClientBuilder.build();
     }
 
-    public IntentClassification classify(String userMessage) {
+    public IntentClassification classify(String userMessage) { return classify(userMessage, "No prior conversation context."); }
+
+    public IntentClassification classify(String userMessage, String conversationHistory) {
         if (userMessage == null || userMessage.isBlank()) {
             return IntentClassification.unknown();
         }
         try {
-            IntentClassification result = classificationClient.prompt()
-                    .system(CLASSIFICATION_PROMPT)
+            String raw = classificationClient.prompt()
+                    .system(CLASSIFICATION_PROMPT + "\n\nConversation history (context only):\n" + conversationHistory)
                     .user(userMessage)
                     .call()
-                    .entity(IntentClassification.class);
-            return result == null ? IntentClassification.unknown() : result;
+                    .content();
+            return parseClassification(raw);
         } catch (RuntimeException exception) {
-            log.warn("Intent classification failed; continuing with UNKNOWN intent. Cause: {}",
+            log.warn("Intent classification failed; treating request as unsafe UNKNOWN. Cause: {}",
                     exception.getClass().getSimpleName());
+            return IntentClassification.unknown();
+        }
+    }
+
+    static IntentClassification parseClassification(String raw) {
+        if (raw == null || raw.isBlank()) return IntentClassification.unknown();
+        try {
+            String json = raw.trim();
+            if (json.startsWith("```")) {
+                int firstLineBreak = json.indexOf('\n');
+                if (firstLineBreak < 0) return IntentClassification.unknown();
+                json = json.substring(firstLineBreak + 1).trim();
+                int closingFence = json.lastIndexOf("```");
+                if (closingFence >= 0) json = json.substring(0, closingFence).trim();
+            }
+            JsonNode node = JSON.readTree(json);
+            if (node == null || !node.isObject()
+                    || !node.hasNonNull("intent")
+                    || !node.has("confidence")
+                    || !node.has("requiresTools")
+                    || !node.has("requiresClarification")) {
+                return IntentClassification.unknown();
+            }
+            AgentIntent intent = AgentIntent.valueOf(node.path("intent").asText().trim().toUpperCase());
+            if (!node.path("confidence").isNumber()
+                    || !node.path("requiresTools").isBoolean()
+                    || !node.path("requiresClarification").isBoolean()) {
+                return IntentClassification.unknown();
+            }
+            return new IntentClassification(intent, node.path("confidence").asDouble(),
+                    node.path("requiresTools").asBoolean(),
+                    node.path("requiresClarification").asBoolean());
+        } catch (Exception exception) {
+            log.warn("Intent classification response was not valid JSON; treating request as UNKNOWN.");
             return IntentClassification.unknown();
         }
     }
