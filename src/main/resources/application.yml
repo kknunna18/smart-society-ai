@@ -54,6 +54,7 @@ spring:
               endpoint: /mcp
 server:
   port: ${SERVER_PORT}
+  forward-headers-strategy: framework
 management:
   endpoints:
     web:
