@@ -128,6 +128,13 @@ public class RealtimeVoiceController {
                 request.role(), request.content());
     }
 
+    @PostMapping("/usage")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void persistVoiceUsage(@Valid @RequestBody VoiceUsageRequest request) {
+        conversations.recordVoiceUsage(request.conversationId(), request.societyId(),
+                request.inputTokens(), request.outputTokens(), request.durationSeconds(), request.model());
+    }
+
     private void requireApiKey() {
         if (openAiApiKey == null || openAiApiKey.isBlank()) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
@@ -152,6 +159,13 @@ public class RealtimeVoiceController {
             @Size(max = 100) String conversationId,
             @NotBlank @Size(max = 4000) String question) { }
     public record VoiceToolResponse(String conversationId, String answer) { }
+    public record VoiceUsageRequest(
+            @NotNull @Positive Long societyId,
+            @NotBlank @Size(max = 100) String conversationId,
+            @jakarta.validation.constraints.PositiveOrZero long inputTokens,
+            @jakarta.validation.constraints.PositiveOrZero long outputTokens,
+            @jakarta.validation.constraints.PositiveOrZero long durationSeconds,
+            @NotBlank @Size(max = 100) String model) { }
     public record VoiceTranscriptMessageRequest(
             @NotNull @Positive Long societyId,
             @NotBlank @Size(max = 100) String conversationId,
