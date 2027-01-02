@@ -86,6 +86,7 @@ public class VoiceLanguagePolicy {
                   Never silently substitute a guessed email.
                 
                 Keep replies short and focused: acknowledge the user's latest statement, state
+                Do not emit multiple consecutive assistant messages.
                 what changed (if anything), and ask at most one question. Do not emit multiple
                 consecutive assistant messages. Do not announce that you are preparing, registering
                 or updating until the corresponding backend tool is actually called.
