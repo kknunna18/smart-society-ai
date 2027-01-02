@@ -48,6 +48,7 @@ public class RealtimeVoiceController {
     public VoiceSessionResponse createSession(@Valid @RequestBody VoiceSessionRequest request) {
         requireApiKey();
         conversations.validateSocietyAccess(request.societyId());
+        conversations.startVoiceSession(request.conversationId(), request.societyId(), 900);
 
         Long userId = currentUser.getCurrentUserId();
         Map<String, Object> assistantTool = Map.of(
@@ -90,7 +91,7 @@ public class RealtimeVoiceController {
                     .header("Content-Type", "application/json")
                     .header("OpenAI-Safety-Identifier", safetyIdentifier(userId))
                     .body(Map.of(
-                            "expires_after", Map.of("anchor", "created_at", "seconds", 600),
+                            "expires_after", Map.of("anchor", "created_at", "seconds", 900),
                             "session", session
                     ))
                     .retrieve()
@@ -112,6 +113,7 @@ public class RealtimeVoiceController {
     public VoiceToolResponse executeAssistantTool(
             @Valid @RequestBody VoiceToolRequest request,
             HttpServletRequest httpRequest) {
+        conversations.validateVoiceSessionActive(request.conversationId(), request.societyId());
         String authorization = httpRequest.getHeader("Authorization");
         if (authorization == null || !authorization.startsWith("Bearer ") || authorization.length() <= 7) {
             throw new AccessDeniedException("Valid authentication is required.");
@@ -152,7 +154,7 @@ public class RealtimeVoiceController {
         }
     }
 
-    public record VoiceSessionRequest(@NotNull @Positive Long societyId, String preferredLanguage) { }
+    public record VoiceSessionRequest(@NotNull @Positive Long societyId, @NotBlank @Size(max = 100) String conversationId, String preferredLanguage) { }
     public record VoiceSessionResponse(String clientSecret, long expiresAt, String model) { }
     public record VoiceToolRequest(
             @NotNull @Positive Long societyId,
