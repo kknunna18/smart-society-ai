@@ -37,16 +37,16 @@ public class AiConversation {
     @Column(name = "updated_at", nullable = false)
     private LocalDateTime updatedAt;
 
-    @Column(name = "voice_input_tokens", nullable = false)
+    @Column(name = "voice_input_tokens", nullable = false, columnDefinition = "bigint default 0")
     private long voiceInputTokens;
 
-    @Column(name = "voice_output_tokens", nullable = false)
+    @Column(name = "voice_output_tokens", nullable = false, columnDefinition = "bigint default 0")
     private long voiceOutputTokens;
 
-    @Column(name = "voice_estimated_cost_usd", nullable = false, precision = 14, scale = 8)
+    @Column(name = "voice_estimated_cost_usd", nullable = false, precision = 14, scale = 8, columnDefinition = "decimal(14,8) default 0")
     private java.math.BigDecimal voiceEstimatedCostUsd = java.math.BigDecimal.ZERO;
 
-    @Column(name = "voice_duration_seconds", nullable = false)
+    @Column(name = "voice_duration_seconds", nullable = false, columnDefinition = "bigint default 0")
     private long voiceDurationSeconds;
 
     @Column(name = "voice_model", length = 100)
