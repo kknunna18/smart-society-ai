@@ -1,17 +1,20 @@
 package com.example.smartsocietyai.security.ratelimit;
 
+import jakarta.validation.constraints.Min;
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.validation.annotation.Validated;
 
+@Validated
 @ConfigurationProperties(prefix = "app.rate-limit")
 public class RateLimitProperties {
     private boolean enabled = true;
-    private int ipRequests = 20;
-    private int ipWindowSeconds = 60;
-    private int userRequests = 10;
-    private int userWindowSeconds = 60;
-    private int blockSeconds = 900;
-    private int loginIpRequests = 5;
-    private int loginWindowSeconds = 900;
+    @Min(1) private int ipRequests = 20;
+    @Min(1) private int ipWindowSeconds = 60;
+    @Min(1) private int userRequests = 10;
+    @Min(1) private int userWindowSeconds = 60;
+    @Min(1) private int blockSeconds = 900;
+    @Min(1) private int loginIpRequests = 5;
+    @Min(1) private int loginWindowSeconds = 900;
 
     public boolean isEnabled() { return enabled; }
     public void setEnabled(boolean enabled) { this.enabled = enabled; }
