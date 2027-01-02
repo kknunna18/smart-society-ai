@@ -63,6 +63,34 @@ public class AiConversationService {
  }
 
  @Transactional
+ public void recordVoiceUsage(String id, Long societyId, long inputTokens, long outputTokens,
+                              long durationSeconds, String model) {
+  if (id == null || id.isBlank() || id.length() > 100
+      || inputTokens < 0 || outputTokens < 0 || durationSeconds < 0
+      || model == null || !model.matches("gpt-realtime-2\\.1(-mini)?")) {
+   throw new IllegalArgumentException("Invalid voice usage details.");
+  }
+  Long uid = currentUser.getCurrentUserId(); authorize(uid, societyId);
+  AiConversation c = conversations.findByPublicIdAndUserIdAndSocietyId(id, uid, societyId)
+   .orElseThrow(() -> new AccessDeniedException("Conversation not found or access denied."));
+  // Realtime usage includes audio and text. Until modality-level token details are
+  // available, price the aggregate conservatively at the audio rates.
+  java.math.BigDecimal inputRate = "gpt-realtime-2.1".equals(model)
+   ? new java.math.BigDecimal("32") : new java.math.BigDecimal("10");
+  java.math.BigDecimal outputRate = "gpt-realtime-2.1".equals(model)
+   ? new java.math.BigDecimal("64") : new java.math.BigDecimal("20");
+  java.math.BigDecimal cost = java.math.BigDecimal.valueOf(inputTokens).multiply(inputRate)
+   .add(java.math.BigDecimal.valueOf(outputTokens).multiply(outputRate))
+   .divide(new java.math.BigDecimal("1000000"), 8, java.math.RoundingMode.HALF_UP);
+  c.setVoiceInputTokens(Math.max(c.getVoiceInputTokens(), inputTokens));
+  c.setVoiceOutputTokens(Math.max(c.getVoiceOutputTokens(), outputTokens));
+  c.setVoiceDurationSeconds(Math.max(c.getVoiceDurationSeconds(), durationSeconds));
+  c.setVoiceEstimatedCostUsd(cost.max(c.getVoiceEstimatedCostUsd()));
+  c.setVoiceModel(model);
+  conversations.save(c);
+ }
+
+ @Transactional
  public void recordExchange(String id, Long societyId, String userText, String answer) {
   Long uid = currentUser.getCurrentUserId(); authorize(uid, societyId);
   AiConversation c = conversations.findByPublicIdAndUserIdAndSocietyId(id, uid, societyId).orElseGet(() -> {
