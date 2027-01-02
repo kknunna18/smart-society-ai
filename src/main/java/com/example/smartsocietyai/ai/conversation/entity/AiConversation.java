@@ -52,6 +52,9 @@ public class AiConversation {
     @Column(name = "voice_model", length = 100)
     private String voiceModel;
 
+    @Column(name = "voice_session_expires_at")
+    private LocalDateTime voiceSessionExpiresAt;
+
     @PrePersist
     void onCreate() {
         LocalDateTime now = LocalDateTime.now();
